@@ -1,4 +1,5 @@
 // Run after building both production bundles. Only the offline test profile is used.
+import { requireIsolatedJob } from '../../scripts/acceptance/desktop-session.mjs';
 import { _electron, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -7,6 +8,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import electron from 'electron';
 
+requireIsolatedJob();
 const exec = promisify(execFile);
 await mkdir('.local-data', { recursive: true });
 const root = await mkdtemp(path.resolve('.local-data/single-window-'));

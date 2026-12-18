@@ -1,5 +1,6 @@
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import { isLocalCliProvider, localCliOf } from '../../../../packages/shared/media/local-cli-media';
+import { useTextSettings } from './TextSettings';
 import { localTextCliOf } from '../../../../packages/shared/models/text-models';
 import { openkinoCatalog } from '../../../../packages/shared/models/openkino-catalog';
 import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
@@ -388,6 +389,30 @@ function NodeCardContent({
   useLayoutEffect(() => {
     if (textPreview && previewElement.current) previewElement.current.scrollTop = previewScroll.current;
   }, [textPreview]);
+  const videoSource = asset?.kind === 'video' && !node.edit;
+  const usedLabel = usedIn?.length ? t('nodeCard.usedIn', { edits: usedIn.map(edit => edit.title).join('、') }) : '';
+  const editLink = usedIn?.length ? (
+    <button
+      type='button'
+      className='node-used-in'
+      title={usedLabel}
+      aria-label={usedLabel}
+      onPointerDown={event => event.stopPropagation()}
+      onDoubleClick={event => event.stopPropagation()}
+      onKeyDown={event => event.stopPropagation()}
+      onKeyUp={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        onAction('focus-used-edit');
+      }}
+    >
+      <Scissors size={11} />
+      <span className='used-edit-name'>{t('nodeCard.usedIn', { edits: usedIn[0].title })}</span>
+      <span className='used-edit-count' hidden={usedIn.length === 1}>
+        {usedIn.length}
+      </span>
+    </button>
+  ) : null;
   const titleStyle = cardTitleStyle(zoom, node.width, liveViewportZoom, Boolean(folder));
   const kindLabel = node.textStyle === 'sticky' ? t('desktop.canvas.menu.sticky') : t(nodeKindMessages[node.kind]);
   return (
@@ -501,6 +526,7 @@ function NodeCardContent({
           </span>
         )}
         {asset && <Check size={10} className='asset-ready' />}
+        {videoSource && editLink}
       </div>
       {titleDraft.conflict ? (
         <button className='node-error' onClick={titleDraft.reload}>
@@ -703,23 +729,7 @@ function NodeCardContent({
             onAction={onAction}
           />
         )}
-        {usedIn?.length ? (
-          <button
-            type='button'
-            className='node-used-in'
-            title={`${usedIn.length === 1 ? '定位到剪辑节点' : '选择剪辑并定位素材'}：${usedIn.map(edit => edit.title).join('、')}`}
-            onPointerDown={event => event.stopPropagation()}
-            onDoubleClick={event => event.stopPropagation()}
-            onClick={event => {
-              event.stopPropagation();
-              onAction('focus-used-edit');
-            }}
-          >
-            <Scissors size={11} />
-            已用在：{usedIn[0].title}
-            {usedIn.length > 1 ? ` 等 ${usedIn.length} 个` : ''}
-          </button>
-        ) : null}
+        {!videoSource && editLink}
         {asset?.kind === 'video' && !node.edit && (
           <VideoPlayer
             key={`${asset.id}:${asset.url}`}
@@ -1786,6 +1796,7 @@ function VideoPlayerContent({
               <>
                 <PlaybackSpeed player={ref} />
                 <IconButton
+                  data-video-action='capture'
                   label={desktopMessage(locale, 'canvas.video.capture')}
                   disabled={capturing || !hasFrame}
                   onClick={async () => {
@@ -1802,7 +1813,11 @@ function VideoPlayerContent({
                 >
                   <ImagePlus size={14} />
                 </IconButton>
-                <IconButton label={desktopMessage(locale, 'canvas.video.preview')} onClick={onPreview}>
+                <IconButton
+                  data-video-action='preview'
+                  label={desktopMessage(locale, 'canvas.video.preview')}
+                  onClick={onPreview}
+                >
                   <Maximize size={14} />
                 </IconButton>
               </>
@@ -1952,7 +1967,18 @@ function LocalNodeComposer({
   const submissionPending = useRef(false);
   const [referencePending, setReferencePending] = useState(false);
   const referencePendingRef = useRef(false);
-  const legacyMockIssue = mockProviderIssue(config.provider);
+  const legacyMockIssue = node.kind === 'text' ? undefined : mockProviderIssue(config.provider, locale);
+  const textSettings = useTextSettings(
+    project,
+    node,
+    config,
+    prompt,
+    inputReferences,
+    locale,
+    dispatch,
+    modelOpen,
+    () => setModelOpen(true),
+  );
   const isMock = MOCK_PROVIDER_ENABLED && config.provider === 'mock';
   const preset = config.provider !== 'mock' ? generationModel(node.kind, config.model, config.mode) : undefined;
   const supportedPreset = preset?.provider === config.provider ? preset : undefined;
@@ -2265,6 +2291,7 @@ function LocalNodeComposer({
     return dispatch({ type: 'batch', commands }, { projectId: current.id, revision: current.revision });
   };
   const submit = async (toNewNode = false) => {
+    if (textSettings.block) return;
     if (legacyMockIssue) {
       notify(legacyMockIssue);
       return;
@@ -2389,6 +2416,10 @@ function LocalNodeComposer({
         await window.studio.generate(targetId, true, project.id, fingerprint);
       } else await window.studio.generate(targetId, false, project.id);
     } catch (e) {
+      if (node.kind === 'text' && /TEXT_ADMISSION_/.test(String(e))) {
+        textSettings.fail(e);
+        return;
+      }
       const failure = generationSubmissionFailure(e);
       setSubmitError({ ...failure, paidAttempted: paidRequestAttempted });
       if (!failure.cancelled) notify(generationSubmissionMessage(e, paidRequestAttempted, locale));
@@ -2419,6 +2450,7 @@ function LocalNodeComposer({
     /至少|缺少|需要.*(?:图|视频|音频|参考)|首帧|尾帧|不可用的引用|引用.*(?:丢失|补齐|未生成)/.test(inputIssue),
   );
   const disabledReason =
+    textSettings.block ||
     legacyMockIssue ||
     (submitting
       ? copy.preparingGeneration
@@ -2816,11 +2848,14 @@ function LocalNodeComposer({
           />
         )}
         {legacyMockIssue && (
-          <p className='composer-error' role='alert'>
-            {legacyMockIssue}
-          </p>
+          <div className='composer-blocker' role='status'>
+            <span>{legacyMockIssue}</span>
+            <button type='button' onClick={() => setModelOpen(true)}>
+              {locale === 'en' ? 'Choose model' : '选择模型'}
+            </button>
+          </div>
         )}
-        {config.provider !== 'mock' && !supportedPreset && (
+        {node.kind !== 'text' && config.provider !== 'mock' && !supportedPreset && (
           <p className='composer-error'>
             {t('composer.admission.modelUnavailable')}
             <button onClick={() => setModelOpen(true)}>{composerCopy.changeModel}</button>
@@ -2870,7 +2905,8 @@ function LocalNodeComposer({
             }}
           />
         )}
-        {!legacyMockIssue && inputIssue && (
+        {textSettings.view}
+        {node.kind !== 'text' && !legacyMockIssue && inputIssue && (
           <div className='composer-blocker' role='status'>
             <span>{inputIssue}</span>
             {missingReference ? (
@@ -2975,7 +3011,14 @@ function LocalNodeComposer({
                         const vendor = modelVendor(item.id, item.label);
                         const route = modelRoute(item.provider, item.id);
                         const selected = supportedPreset?.id === item.id;
-                        const blockedReason = modelInputBlocker(item, inputReferences, project.assets);
+                        const choice =
+                          node.kind === 'text'
+                            ? { ...defaultConfig('text'), provider: item.provider, model: item.id }
+                            : undefined;
+                        const eligible = choice ? textSettings.evaluate(choice) : undefined;
+                        const blockedReason = eligible
+                          ? undefined
+                          : modelInputBlocker(item, inputReferences, project.assets);
                         const chips = modelCapabilityChips(item);
                         return (
                           <button
@@ -2986,12 +3029,17 @@ function LocalNodeComposer({
                             }
                             role='menuitemradio'
                             aria-checked={selected}
-                            title={composerCopy.modelName(item.label)}
+                            title={eligible?.message || composerCopy.modelName(item.label)}
+                            disabled={eligible ? !eligible.selectable : false}
                             data-model-id={item.id}
                             data-model-group={group}
                             data-vendor={vendor?.key}
                             onClick={async () => {
                               setModelOpen(false);
+                              if (choice) {
+                                textSettings.choose(choice);
+                                return;
+                              }
                               try {
                                 const settings = await window.studio.getSettings();
                                 if (item.provider === 'local_cli') {
@@ -3098,11 +3146,16 @@ function LocalNodeComposer({
                                 {route && <em className='model-route'>{composerCopy.localRoute(route)}</em>}
                                 {selected && <Check size={13} />}
                               </span>
-                              {(chips.resolution || chips.duration || chips.audio || blockedReason) && (
+                              {(chips.resolution ||
+                                chips.duration ||
+                                chips.audio ||
+                                eligible?.message ||
+                                blockedReason) && (
                                 <span className='model-chips'>
                                   {chips.resolution && <span>{chips.resolution}</span>}
                                   {chips.duration && <span>{chips.duration}</span>}
                                   {chips.audio && <Volume2 size={11} aria-label={composerCopy.withAudio} />}
+                                  {eligible?.message && <span>{eligible.message}</span>}{' '}
                                   {blockedReason && <span>{composerCopy.inputBlock(blockedReason)}</span>}
                                 </span>
                               )}
@@ -3117,6 +3170,11 @@ function LocalNodeComposer({
                   <button
                     onClick={() => {
                       const next = defaultConfig(node.kind, false);
+                      if (node.kind === 'text') {
+                        setModelOpen(false);
+                        textSettings.choose(next);
+                        return;
+                      }
                       void save(next);
                       void window.studio.trackEvent?.('generation_model_selected', {
                         kind: node.kind,
@@ -3143,12 +3201,13 @@ function LocalNodeComposer({
                             : node.kind === 'video'
                               ? settings.videoModel
                               : settings.imageModel;
+                      if (node.kind === 'text') {
+                        textSettings.choose(configuredGeneration('text', { ...settings, provider: 'openkino' }));
+                        return;
+                      }
                       const configured = generationModel(node.kind, defaultModelId);
                       if (configured?.provider === 'local_cli') {
-                        const cli =
-                          node.kind === 'text'
-                            ? (localTextCliOf(configured.id) ?? 'codex')
-                            : (localCliOf(configured.id)?.cli ?? 'codex');
+                        const cli = localCliOf(configured.id)?.cli ?? 'codex';
                         const status = await window.studio.localCliMediaStatus(cli);
                         if (!status.available) {
                           notify(status.detail);

@@ -1,5 +1,6 @@
 import type { AgentElicitationAnswer, AgentSource } from './agent-chat-contract';
 export type AgentIpcRequest =
+  | import('./agent-submission').SubmissionRequest
   | {
       chatId: string;
       method: 'send';

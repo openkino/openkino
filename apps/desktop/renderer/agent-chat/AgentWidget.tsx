@@ -15,7 +15,7 @@ import {
 } from '../../../../packages/shared/ipc/agent-widget';
 import { readAttachment, type ComposerAttachment } from './AgentComposer';
 
-type Submit = (text: string, attachments: AgentAttachment[], references: AgentUserReference[]) => void;
+type Submit = (text: string, attachments: AgentAttachment[], references: AgentUserReference[]) => void | Promise<void>;
 /** Updates derive from the latest value, so clicks that land before a re-render all count. */
 type Update = (next: (current: WidgetValue) => WidgetValue) => void;
 
@@ -357,11 +357,13 @@ export function AgentWidget({
     const attachments = Object.values(files)
       .flat()
       .map(({ name, mimeType, data }) => ({ name, mimeType, data }));
-    onSubmit(
-      formatWidgetAnswers(answered.map(({ field, text }) => ({ label: field.label, value: text }))),
-      attachments,
-      references,
-    );
+    void Promise.resolve(
+      onSubmit(
+        formatWidgetAnswers(answered.map(({ field, text }) => ({ label: field.label, value: text }))),
+        attachments,
+        references,
+      ),
+    ).catch(() => setSubmitted(false));
   };
 
   const update =

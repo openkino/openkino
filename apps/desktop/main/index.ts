@@ -145,7 +145,8 @@ import { CANVAS_TEXT_MAX_BYTES } from '../../../packages/shared/domain/canvas-te
 import { videoPaymentApproval, type PaymentApproval } from '../../../packages/shared/ipc/payment-approval';
 import type { CanvasVideoPlan } from '../../../packages/shared/domain/canvas-generation-plan';
 import { defaultCanvasGrant, type CanvasAgentGrant } from '../../../packages/shared/domain/canvas-agent';
-import { safeUserCommand } from './app/renderer-commands';
+import { localTextStatus } from './generation/local-text';
+import { safeUserCommand, verifyTextGeneration, verifyTextSelection } from './app/renderer-commands';
 import { assertMockProviderAvailable } from '../../../packages/shared/models/mock-provider';
 import type { CanvasToolSession } from '../../../packages/shared/domain/canvas-tool-runtime';
 import { assertCanvasAddToGroupCommand, assertCanvasUnstackCommand } from './canvas/canvas-node-lifecycle';
@@ -1696,6 +1697,9 @@ async function initialize(): Promise<void> {
   // service and the activity center have been constructed.
   let activity: ProjectActivityCenter | undefined = undefined;
   agentChatService = createAgentChatService({
+    project: id => store.get(id),
+    account: () => JSON.stringify([platform.userId, accountEpoch]),
+    accountId: () => platform.userId ?? 'local',
     onActivity: event => activity?.change(event),
     chats: agentChatStore,
     receiptDirectory: path.join(root, 'agent', 'turn-receipts'),
@@ -1724,7 +1728,7 @@ async function initialize(): Promise<void> {
     onShowChat: (projectId, chat) => {
       const target = [...windows.keys()].find(win => !win.isDestroyed() && windows.get(win)!.currentId === projectId);
       if (!target) throw new Error('Open the requested project in OpenKino to answer this form');
-      target.webContents.send('agent:show-chat', projectId, chat);
+      target.webContents.send('agent:show-chat', projectId, agentChatStore.publicState(projectId, chat));
     },
     // Settings → Agent → Turn webhook: wakes an external supervisor the moment a turn ends or waits on the user.
     onTurnEvent: createTurnWebhookNotifier({
@@ -1865,6 +1869,8 @@ async function initialize(): Promise<void> {
     const selection = target && windows.get(target);
     if (!target || !selection || event.senderFrame !== target.webContents.mainFrame)
       throw new Error('不受信任的 Agent IPC 来源');
+    if (request?.method === 'send' || request?.method === 'steer')
+      throw new Error('Stage this message before submitting.');
     if (request?.method === 'resolveApproval' && !agentChatService.ownsActiveTurn(selection.currentId, request.chatId))
       throw new Error('This approval belongs to another project or an expired turn.');
     if (request?.method === 'pickElicitationFiles' && request.uploadedPaths !== undefined) {
@@ -1888,7 +1894,11 @@ async function initialize(): Promise<void> {
     event.sender.send(
       'agent:event',
       chatId,
-      agentIpcHub.emit(chatId, { type: 'running', running: agentChatService.isRunning(chatId) }),
+      agentIpcHub.emit(chatId, {
+        type: 'running',
+        running: agentChatService.isRunning(chatId),
+        ...agentChatStore.live(chatId).activeTurn,
+      }),
     );
     const live = agentChatStore.live(chatId);
     event.sender.send('agent:event', chatId, agentIpcHub.emit(chatId, { type: 'stalled', stalled: live.stalled }));
@@ -4839,6 +4849,8 @@ async function initialize(): Promise<void> {
       },
     ) => {
       safeUserCommand(command);
+      if (command.type === 'patch_node' && command.patch.config && expected?.projectId === store.currentId)
+        await verifyTextSelection(store.current, command, localTextStatus);
       if (
         expected &&
         (expected.projectId !== store.currentId ||
@@ -5398,6 +5410,12 @@ async function initialize(): Promise<void> {
       if (node?.config) assertPromptProviderSupport(node.config.provider, node.promptDocument, node.config.model);
       return node;
     });
+    if (node?.kind === 'text') {
+      await verifyTextGeneration(store.current, node, localTextStatus);
+      requireProject(projectId);
+      if (node.config?.provider !== 'mock' && generationFingerprint(store.current, id) !== expectedFingerprint)
+        throw Error('TEXT_ADMISSION_changed');
+    }
     if (!node?.config || node.config.provider === 'mock' || allowPaid !== true) return jobs.generate(id);
     checkGenerationPreflight(() => {
       if (pendingGenerations.has(id)) throw new Error('此节点正在提交生成请求，请核对原任务；本次未重复提交。');
@@ -5685,7 +5703,11 @@ async function initialize(): Promise<void> {
     }
     return next;
   });
-  register('localCliMediaStatus', (cli: unknown) => localCliMediaStatus(cli));
+  register('localCliMediaStatus', (cli: unknown, target?: unknown) =>
+    target === 'text' && (cli === 'codex' || cli === 'antigravity' || cli === 'claude')
+      ? localTextStatus(cli)
+      : localCliMediaStatus(cli),
+  );
   register('exportAssets', async (ids: string[], projectId?: string) => {
     requireProject(projectId);
     if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string'))

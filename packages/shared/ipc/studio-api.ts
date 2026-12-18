@@ -450,7 +450,7 @@ export function createStudioApi(
     resumeTask: (id, projectId) => invoke('resumeTask', id, projectId),
     cancelTask: (id, projectId) => invoke('cancelTask', id, projectId),
     getSettings: () => invoke('getSettings'),
-    localCliMediaStatus: (cli: string) => invoke('localCliMediaStatus', cli),
+    localCliMediaStatus: (cli: string, target?: 'text') => invoke('localCliMediaStatus', cli, target),
     externalAgentStatus: () => invoke('externalAgentStatus'),
     respondExternalEditApproval: (requestId, allow) => invoke('respondExternalEditApproval', requestId, allow),
     claimEmptyCanvasSuggestion: () => invoke('claimEmptyCanvasSuggestion'),

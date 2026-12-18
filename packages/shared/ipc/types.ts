@@ -874,6 +874,7 @@ export interface NativeAPI {
   localMediaCapabilities(): Promise<{ interpolation: { supported: boolean; reason?: string } }>;
   localCliMediaStatus(
     cli: import('../media/local-cli-media').LocalCli | 'claude',
+    target?: 'text',
   ): Promise<import('../media/local-cli-media').LocalCliStatus>;
   externalAgentStatus(): Promise<import('./external-agent').ExternalAgentStatus>;
   respondExternalEditApproval(requestId: string, allow: boolean): Promise<void>;

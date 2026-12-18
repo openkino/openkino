@@ -108,6 +108,7 @@ import { IconButton, Loading, Modal, Popover, uid } from './canvas/ui';
 export type Dispatch = (
   command: Command,
   expected?: Parameters<NativeAPI['dispatch']>[1],
+  errorMode?: 'propagate',
 ) => Promise<Project | undefined>;
 export type DrawerName = 'search' | 'assets' | 'templates' | 'elements' | 'trash' | 'favorites' | 'edits';
 
@@ -621,7 +622,7 @@ export function App() {
     return () => clearTimeout(timer);
   }, [notice]);
   const dispatch: Dispatch = useCallback(
-    async (command, expected) => {
+    async (command, expected, errorMode) => {
       try {
         const boundProjectId = project?.id;
         if (
@@ -657,6 +658,7 @@ export function App() {
         }
         return p;
       } catch (e) {
+        if (errorMode === 'propagate') throw e;
         notify(projectSaveError(e));
       }
       return undefined;
@@ -838,7 +840,11 @@ export function App() {
       if (!(await flushViewport())) throw new Error('当前画布位置未能保存，请重试。');
       const next = await operation();
       if (!next) return false;
-      load(next, entry?.());
+      // A captured marquee publishes its camera synchronously on animation
+      // frames. Commit navigation and unmount its owner before another frame
+      // can publish the outgoing camera under the incoming project ID.
+      const handoff = entry?.();
+      flushSync(() => load(next, handoff));
       return true;
     } catch (error) {
       notify(String(error));

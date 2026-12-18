@@ -38,6 +38,11 @@ export class MarqueePreview {
     this.frame.schedule(rect);
   }
 
+  paint(rect: Bounds) {
+    this.frame.schedule(rect);
+    this.frame.flush();
+  }
+
   clear() {
     this.frame.cancel();
     this.element?.remove();

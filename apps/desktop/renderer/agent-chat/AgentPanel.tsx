@@ -215,7 +215,7 @@ export function AgentPanel({
       {/* A switch keeps the chat and its history but changes the agent behind it: a fresh mount drops the old agent's modes and settings. */}
       {chat && opened && (
         <ConnectedAgentChat
-          key={`${chat.sessionId}:${chat.source}:${chat.model}`}
+          key={`${project.id}:${chat.chatScope}:${chat.sessionId}:${chat.source}:${chat.model}`}
           initialState={chat}
           onSelectSource={setChat}
           project={project}
@@ -285,7 +285,7 @@ function ConnectedAgentChat({
   onPlatformSignIn?: () => void;
   onRunningChange?: (running: boolean) => void;
 }) {
-  const { state, actions, queue } = useAgentChatIpcRuntime(initialState, onSelectSource);
+  const { state, actions, queue } = useAgentChatIpcRuntime(project.id, initialState, onSelectSource);
   useEffect(() => {
     onRunningChange?.(state.running);
   }, [state.running]);

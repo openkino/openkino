@@ -229,10 +229,6 @@ p {
   transform-origin: 0 0;
   pointer-events: none;
 }
-.canvas-camera {
-  /* Translation uses screen pixels, independent of the child's layout zoom. */
-  will-change: transform;
-}
 .edges {
   position: absolute;
   overflow: visible;
@@ -4761,4 +4757,70 @@ body:has(.node-composer, .image-editor) .toast {
 .media-node-toolbar .icon-button.node-tool-named span + svg {
   width: 14px;
   height: 14px;
+}
+
+/* Keep the seek track and transport on separate rows. On short cards the
+   selected-only actions share the top row with the audio toggle. */
+.node-video .video-player {
+  container: source-player / inline-size;
+}
+.node-video .video-player button {
+  border-radius: 3px;
+}
+@container source-player (width < 220px) {
+  .video-top {
+    left: 6px;
+    top: 5px;
+  }
+  .video-controls {
+    padding: 0 6px 4px;
+    gap: 3px;
+  }
+  .video-player[data-selected='true'] .video-controls {
+    inset: 0;
+    align-content: flex-end;
+    pointer-events: none;
+  }
+  .video-controls > * {
+    pointer-events: auto;
+  }
+  .video-controls .playback-speed,
+  .video-controls [data-video-action='capture'],
+  .video-controls [data-video-action='preview'] {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    height: 24px;
+    background: #2229;
+  }
+  .video-controls [data-video-action='capture'] {
+    right: 31px;
+  }
+  .video-controls .playback-speed {
+    right: 56px;
+  }
+}
+
+/* Only the canvas source card owns a fixed-size viewport. Keep the original
+   overlay on large cards, edit covers and other embedded players. */
+.node-video > .node-body > .video-player {
+  container-type: size;
+}
+@container source-player (height < 180px) {
+  .video-player:has(> .video-controls) > .node-media {
+    /* Reserve the transport (24px) and scrubber (16px + 1px inset).
+       On the shortest cards keep room for the picture and let the buttons
+       float over it, but always keep a full button height for the scrubber. */
+    height: clamp(100% - 41px, 60px, 100% - 24px);
+  }
+  .video-controls {
+    padding-block: 0 1px;
+    row-gap: 0;
+    background: none;
+  }
+  .video-controls input {
+    /* Center the native 16px thumb on its 3px track in the last row. */
+    margin: 6.5px 0;
+    order: 1;
+  }
 }

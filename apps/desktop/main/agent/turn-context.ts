@@ -36,7 +36,8 @@ export function buildTurnContext({ selection, viewingNodeId, references, project
 
   lines.push('selected:');
   for (const nodeId of selection.nodeIds) {
-    const node = nodes.get(nodeId)!;
+    const node = nodes.get(nodeId);
+    if (!node) continue;
     lines.push(`- id=${JSON.stringify(node.id)} title=${JSON.stringify(node.title)} kind=${node.kind}`);
   }
   const viewing = viewingNodeId ? nodes.get(viewingNodeId) : undefined;
@@ -48,27 +49,34 @@ export function buildTurnContext({ selection, viewingNodeId, references, project
   }
   lines.push('</editor_state>', '', '<user_references>');
 
-  references.forEach((reference, index) => {
-    const node = nodes.get(reference.nodeId)!;
-    const category = referenceCategory(node.kind);
-    const assetPart = node.assetId ? `, asset: ${node.assetId}` : '';
-    const rolePart = reference.role ? `, role: ${reference.role}` : '';
-    lines.push(`${index + 1}. @[${node.title}] → ${category} (item: ${node.id}${assetPart}${rolePart})`);
-    lines.push(
-      `   canonical: ${JSON.stringify({
-        category,
-        displayName: node.title,
-        id: node.id,
-        metadata: {
-          nodeId: node.id,
-          kind: node.kind,
-          ...(node.assetId ? { assetId: node.assetId } : {}),
-          ...(reference.role ? { role: reference.role } : {}),
-        },
-        type: 'item',
-      })}`,
-    );
-  });
+  const seen = new Set<string>();
+  references
+    .filter(ref => !seen.has(ref.nodeId) && seen.add(ref.nodeId))
+    .forEach((reference, index) => {
+      const node = nodes.get(reference.nodeId);
+      if (!node) throw new Error(`Unavailable reference: ${reference.nodeId}`);
+      const category = referenceCategory(node.kind);
+      const assetPart = node.assetId ? `, asset: ${node.assetId}` : '';
+      const rolePart = reference.role ? `, role: ${reference.role}` : '';
+      lines.push(`${index + 1}. @[${node.title}] → ${category} (item: ${node.id}${assetPart}${rolePart})`);
+      lines.push(
+        `   canonical: ${JSON.stringify({
+          category,
+          displayName: node.title,
+          id: node.id,
+          metadata: {
+            nodeId: node.id,
+            kind: node.kind,
+            ...(reference.revision
+              ? { revision: reference.revision, ...(node.kind === 'text' ? { text: node.text } : {}) }
+              : {}),
+            ...(node.assetId ? { assetId: node.assetId } : {}),
+            ...(reference.role ? { role: reference.role } : {}),
+          },
+          type: 'item',
+        })}`,
+      );
+    });
 
   lines.push('</user_references>');
   return lines.join('\n');

@@ -105,14 +105,21 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  overflow-anchor: none;
   padding: 16px 16px 32px;
+}
+.openkino-agent-transcript {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 /* Long chats: turns away from the tail skip style and layout until scrolled near, so toggling,
    resizing or showing the panel only lays out what is on screen. The tail stays fully laid out so
-   sticking to the end lands on real heights; native scroll anchoring absorbs turns above the
-   viewport settling to their real height. */
-.openkino-agent-viewport > :nth-last-child(n + 9) {
+   the bottom and the reader's chosen row can be aligned after reflow. */
+/* Attachment rows already defer their previews. Their real bounds must be
+   available to IntersectionObserver even when scrolled off screen. */
+.openkino-agent-transcript > :nth-last-child(n + 9):not([data-has-attachments]) {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
@@ -1977,39 +1984,67 @@ textarea.openkino-widget-input {
 }
 .openkino-agent-attachments {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 0 10px 4px;
+  flex-direction: column;
+  gap: 5px;
+  max-height: min(32vh, 288px);
+  overflow: auto;
+  padding: 2px 10px 5px;
 }
 .openkino-agent-attachment {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  max-width: 160px;
-  height: 24px;
-  padding: 0 2px 0 3px;
-  border-radius: 6px;
+  flex-shrink: 0;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
   background: var(--openkino-agent-tint);
   font-size: 12px;
+  line-height: 17px;
   color: var(--openkino-agent-text);
 }
-.openkino-agent-attachment > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.agent-file-summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
-.openkino-agent-attachment > img {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 3px;
-  object-fit: cover;
+.agent-file-name {
+  user-select: text;
 }
-.openkino-agent-attachment > svg {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  color: var(--openkino-agent-text-tertiary);
+.agent-file-status {
+  color: var(--ok-shell-warning, #eeae5c);
+  font-weight: 600;
+}
+.agent-reference-repair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-top: 5px;
+}
+.agent-reference-repair > span {
+  flex: 1 1 110px;
+}
+.agent-reference-repair [data-replacement] {
+  flex-basis: 100%;
+  text-align: left;
+}
+.agent-review-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #8881;
+  font-size: 13px;
 }
 .openkino-agent-attachment > button {
   display: inline-flex;
@@ -2794,4 +2829,135 @@ textarea.openkino-widget-input {
 .openkino-agent-skills-button svg {
   width: 14px;
   height: 14px;
+}
+
+.openkino-agent-attachment > .agent-file-open {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  width: auto;
+  gap: 8px;
+  justify-content: flex-start;
+  color: inherit;
+  font: inherit;
+}
+.agent-file-open .agent-file-placeholder,
+.agent-file-open img {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.agent-file-open:focus-visible {
+  outline: 2px solid currentColor;
+}
+.agent-file-preview {
+  background: var(--ok-shell-panel);
+  color: var(--ok-shell-text);
+  border: 1px solid #8886;
+  border-radius: 12px;
+  padding: 14px;
+  max-width: 90vw;
+}
+.agent-file-preview::backdrop {
+  background: #000a;
+}
+.agent-file-preview button {
+  display: block;
+  margin-left: auto;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  cursor: pointer;
+}
+.agent-file-preview img {
+  display: block;
+  width: min(75vw, 960px);
+  height: min(70vh, 760px);
+  object-fit: contain;
+}
+
+.agent-restored {
+  margin: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--openkino-agent-tint);
+  border-radius: 8px;
+  font-size: 12px;
+  max-height: min(22vh, 180px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.agent-restored button,
+.agent-history-review button,
+.agent-replace {
+  color: inherit;
+  background: var(--openkino-agent-tint, #8882);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 7px;
+  margin: 2px;
+  cursor: pointer;
+}
+.agent-replace {
+  position: relative;
+  white-space: nowrap;
+}
+.agent-replace input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.agent-replace:focus-within {
+  outline: 2px solid currentColor;
+}
+.agent-history-review {
+  border: 1px solid #8885;
+  background: var(--ok-shell-panel);
+  color: var(--ok-shell-text);
+  width: min(460px, 90vw);
+  border-radius: 14px;
+  padding: 22px;
+  max-height: 75vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.agent-history-review::backdrop {
+  background: #0008;
+}
+.agent-history-review h3 {
+  margin-top: 0;
+}
+.agent-review-text {
+  white-space: pre-wrap;
+  margin: 12px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #8882;
+}
+.agent-history-review h3 + p {
+  margin-top: 8px;
+  opacity: 0.82;
+  font-size: 12px;
+}
+.agent-history-review img {
+  width: 58px;
+  object-fit: contain;
+  height: 46px;
+  vertical-align: middle;
+  margin: 3px;
+}
+.agent-history-review footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.agent-history-review button:last-child {
+  background: var(--ok-shell-text);
+  color: var(--ok-shell-panel);
 }

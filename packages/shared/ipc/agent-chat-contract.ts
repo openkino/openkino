@@ -73,22 +73,36 @@ export type AgentPart =
     };
 /** A canvas node the user attached with an explicit @ mention. */
 export interface AgentUserReference {
+  /** Set only in a public transcript when live node data must not be shown. */
+  denied?: boolean;
+  revision?: string;
   nodeId: string;
   role?: 'reference' | 'first-frame' | 'last-frame';
 }
 /** A file sent with a message; `data` is base64 and is not kept in the transcript. */
 export interface AgentAttachment {
+  source?: import('./agent-submission').AttachmentKey;
   name: string;
   mimeType: string;
   data: string;
 }
 /** What the transcript keeps of an attachment. */
 export interface AgentMessageAttachment {
+  scope?: string;
+  order?: number;
+  size?: number;
+  digest?: string;
+  attachmentId?: string;
   name: string;
   mimeType: string;
-  path: string;
+  path?: string;
 }
+export type AgentTurnOwner = { turnId: string; clientRequestId: string };
 export interface AgentMessage {
+  turnId?: string;
+  owner?: string;
+  clientRequestId?: string;
+  document?: import('../media/prompt-document').PromptDocument;
   id: string;
   role: 'user' | 'assistant';
   parts: AgentPart[];
@@ -181,6 +195,9 @@ export interface AgentElicitation {
 export type AgentElicitationAnswer =
   { action: 'accept'; content: Record<string, AgentElicitationValue> } | { action: 'decline' } | { action: 'cancel' };
 export interface AgentChatState {
+  activeTurn?: AgentTurnOwner;
+  starting?: string;
+  chatScope?: string;
   sessionId: string;
   source: AgentSource;
   model: string;
@@ -206,7 +223,8 @@ export interface AgentChatActions {
     text: string,
     attachments?: AgentAttachment[],
     references?: AgentUserReference[],
-    draft?: unknown,
+    draft?: import('../media/prompt-document').PromptDocument,
+    approved?: import('./agent-submission').ApprovedDraft,
   ): void | Promise<void>;
   cancel(): void | Promise<void>;
   resolveApproval(id: string, approved: boolean, always?: boolean, feedback?: string): void | Promise<void>;

@@ -1,10 +1,22 @@
+import { ReferenceAccessContext } from './reference-access';
+import { agentChatTitle } from './AgentChatSwitcher';
+import { HistoryReview, draftError, referenceLabel, fileIdentity, type Recovery, type Review } from './HistoryReview';
+import type {
+  AgentDraft,
+  ReviewTicket,
+  RestoredDraft,
+  SubmissionRequest,
+  SubmissionResult,
+  SubmissionHandle,
+} from '../../../../packages/shared/ipc/agent-submission';
 import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
 import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
-import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AttachmentCard, inputStatus, usable } from './AgentAttachments';
+import type { AttachmentStatus } from '../../../../packages/shared/ipc/agent-submission';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ArrowUp, AtSign, File as FileIcon, Paperclip, Plus, Square, X } from 'lucide-react';
+import { ArrowUp, AtSign, Paperclip, Plus, Square, X } from 'lucide-react';
 import type {
   AgentAttachment,
   AgentChatActions,
@@ -16,14 +28,13 @@ import {
   promptDocumentFromText,
   promptDocumentText,
   type PromptDocument,
-  type PromptPart,
 } from '../../../../packages/shared/media/prompt-document';
 import type { GenerationReference, Project } from '../../../../packages/shared/ipc/types';
 import { creativeSkillRegistry } from '../../../../packages/shared/domain/creative-skills';
 import { ComposerPicker, displayTitle } from './ComposerPickers';
 import { PromptEditor, type PromptEditorHandle } from '../generation/PromptEditor';
-import { canRetryAgentError } from './AgentMessageList';
 import { AgentApprovalSlot, AgentElicitationSlot, AgentPlanCard, AgentQueueStrip } from './AgentComposerSlots';
+import { handoffDocument } from './outbox';
 import type { AgentPromptQueue } from './runtime';
 
 /** A task handed over from the canvas or home: sent directly, or left in the input when not submitted. */
@@ -73,28 +84,6 @@ function mentionReferences(project: Project, selection: readonly string[]): Gene
   }));
 }
 
-/** A prefilled task carries its nodes as visible, removable @ tokens. */
-function handoffDocument(request: AgentComposerRequest, project: Project): PromptDocument {
-  const tokens = (request.references ?? []).flatMap((reference): PromptPart[] => {
-    const node = project.nodes.find(item => item.id === reference.nodeId);
-    if (!node) return [];
-    return [
-      {
-        type: 'reference',
-        id: crypto.randomUUID(),
-        edgeId: reference.nodeId,
-        sourceNodeId: reference.nodeId,
-        label: node.title,
-      },
-      { type: 'text', text: ' ' },
-    ];
-  });
-  return normalizePromptDocument({
-    version: 1,
-    parts: [...tokens, ...(request.text ? [{ type: 'text' as const, text: request.text }] : [])],
-  });
-}
-
 /** Appends canvas node @ tokens to whatever the user has already drafted without discarding text. */
 function appendHandoffReferences(
   current: PromptDocument,
@@ -128,10 +117,16 @@ function documentReferences(document: PromptDocument): AgentUserReference[] {
 }
 
 /** Attachment with what the composer needs to show it before sending. */
-export type ComposerAttachment = AgentAttachment & { id: string; url: string };
+export type ComposerAttachment = AgentAttachment & {
+  replaces?: string;
+  id: string;
+  url: string;
+  status: AttachmentStatus;
+};
 
 const composerAttachment = (attachment: AgentAttachment): ComposerAttachment => ({
   ...attachment,
+  status: inputStatus(attachment.mimeType, attachment.data),
   id: crypto.randomUUID(),
   url: `data:${attachment.mimeType};base64,${attachment.data}`,
 });
@@ -152,6 +147,7 @@ export const readAttachment = (file: File) =>
   });
 
 // File data is far larger than localStorage allows, so attachments survive chat switches but not a restart.
+const recoveredDrafts = new Map<string, { draft: PromptDocument; recovery: Recovery }>();
 const draftAttachments = new Map<string, ComposerAttachment[]>();
 
 export function AgentComposer({
@@ -168,9 +164,11 @@ export function AgentComposer({
 }: AgentComposerProps) {
   const copy = useDesktopCopy();
   const locale = useDesktopLanguage()?.locale ?? 'en';
-  const draftKey = `openkino-agent-draft:${project.id}:${state.sessionId}`;
-  const historyKey = `openkino-agent-history:${project.id}`;
+  const draftKey = `openkino-agent-draft:${project.id}:${state.sessionId}` + (state.chatScope ?? '');
+  const zh = locale === 'zh-CN';
   const [document, setDocument] = useState(() => {
+    const history = recoveredDrafts.get(draftKey);
+    if (history) return history.draft;
     const saved = localStorage.getItem(draftKey);
     return saved ? (JSON.parse(saved).document as PromptDocument) : promptDocumentFromText('');
   });
@@ -179,14 +177,47 @@ export function AgentComposer({
   const [openTool, setOpenTool] = useState<'style'>();
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
-  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [recovery, setRecovery] = useState<Recovery | undefined>(() => recoveredDrafts.get(draftKey)?.recovery);
+  const [review, setReview] = useState<Review>();
+  const [issue, setIssue] = useState('');
+  const [replace, setReplace] = useState<string>();
+  const [steer, setSteer] = useState(false);
+  const revision = useRef(0),
+    loading = useRef(0),
+    composing = useRef(false),
+    pending = useRef(false),
+    alive = useRef(true),
+    ticketRef = useRef<ReviewTicket | undefined>(undefined);
+  const access = useContext(ReferenceAccessContext);
+  const accessible = useMemo(() => {
+    if (access.pending) return { ...project, nodes: [] };
+    if (!access.denied.size && !recovery?.denied.length) return project;
+    return {
+      ...project,
+      nodes: project.nodes.filter(n => !access.denied.has(n.id) && !recovery?.denied.includes(n.id)),
+    };
+  }, [project, access, recovery?.denied]);
+  const refs = [...documentReferences(document), ...(recovery?.separate ?? [])];
+  const missing = refs.filter(
+    ref => recovery?.missing.includes(ref.nodeId) || !accessible.nodes.some(n => n.id === ref.nodeId),
+  );
+  const blocked = recovery && missing.length > 0;
+
   const text = promptDocumentText(document).trim();
-  const canSend = text.length > 0 || attachments.length > 0;
+  const canSend =
+    !blocked &&
+    (text.length > 0 || attachments.length > 0 || !!recovery?.separate.length) &&
+    attachments.every(file => usable(file.status));
   // Text typed during a turn queues behind it, so the slot only stops when there is nothing to send.
-  const showStop = state.running && !canSend;
+  const showStop = state.running && !canSend && !recovery;
   const editor = useRef<PromptEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const references = useMemo(() => mentionReferences(project, selection), [project, selection]);
+  const references = useMemo(() => mentionReferences(accessible, selection), [accessible, selection]);
+  const available = attachments.filter(f => usable(f.status)).length;
+  const unresolved = attachments.length - available + missing.length;
+  const unverified = attachments.filter(f => f.status === 'unverified').length;
+  const labelFor = (id: string) => referenceLabel(document, id, accessible.nodes.find(n => n.id === id)?.title, zh);
+
   const entries = useMemo(
     () =>
       creativeSkillRegistry.skills.map(skill => {
@@ -213,25 +244,85 @@ export function AgentComposer({
     if (focusRequest) editor.current!.focus();
   }, [focusRequest]);
 
+  const submission = (payload: Omit<SubmissionRequest, 'method' | 'projectId' | 'chatId'> & Record<string, unknown>) =>
+    window.studio.agentInvoke!({
+      method: 'submission',
+      projectId: project.id,
+      chatId: state.sessionId,
+      ...payload,
+    } as SubmissionRequest) as Promise<SubmissionResult>;
+  const discard = (ticket?: ReviewTicket) => {
+    if (ticket) void submission({ intent: 'discard', handle: ticket.handle }).catch(() => undefined);
+  };
+  const cancelReview = () => {
+    if (refs.length) access.refresh();
+    revision.current++;
+    discard(ticketRef.current);
+    ticketRef.current = undefined;
+    setReview(undefined);
+    requestAnimationFrame(() => editor.current?.focus());
+  };
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      loading.current++;
+      discard(ticketRef.current);
+    };
+  }, [draftKey]);
+  useLayoutEffect(() => {
+    revision.current++;
+    if (ticketRef.current) cancelReview();
+  }, [document, attachments, styleId, recovery, steer, state.running]);
   useEffect(() => {
-    localStorage.setItem(draftKey, JSON.stringify({ document }));
+    if (recovery) {
+      recoveredDrafts.set(draftKey, { draft: document, recovery });
+      localStorage.removeItem(draftKey);
+    } else {
+      recoveredDrafts.delete(draftKey);
+      localStorage.setItem(draftKey, JSON.stringify({ document }));
+    }
     draftAttachments.set(draftKey, attachments);
-  }, [draftKey, document, attachments]);
+  }, [draftKey, document, attachments, recovery]);
+
+  const restore = async () => {
+    const epoch = ++loading.current,
+      initial = revision.current;
+    try {
+      const result = (await submission({ intent: 'restore' })) as RestoredDraft | null;
+      if (
+        !result ||
+        !alive.current ||
+        epoch !== loading.current ||
+        initial !== revision.current ||
+        composing.current ||
+        promptDocumentText(editor.current!.getDocument())
+      )
+        return;
+      const { origin, draft, files, missing, separate } = result;
+      if (result.denied.length) access.refresh();
+      setRecovery({
+        origin,
+        missing,
+        separate,
+        removed: [],
+        removedAttachmentIds: [],
+        denied: result.denied,
+        originals: files.map(({ attachmentId, name, unverified }) => ({ attachmentId, name, unverified })),
+      });
+      setDocument(draft);
+      setIssue('');
+      setAttachments(files.map(f => ({ ...composerAttachment(f), id: f.attachmentId, status: f.status })));
+      editor.current?.focus();
+    } catch (e) {
+      if (alive.current) setIssue(draftError(e, zh));
+    }
+  };
 
   useEffect(() => {
     const root = editor.current!.getElement()!;
     const keydown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229) return;
-      const current = promptDocumentText(editor.current!.getDocument());
-      if (!slashOpen && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && !current.trim()) {
-        const history = JSON.parse(localStorage.getItem(historyKey) ?? '[]') as string[];
-        if (!history.length) return;
-        event.preventDefault();
-        const next = Math.max(-1, Math.min(history.length - 1, historyIndex + (event.key === 'ArrowUp' ? 1 : -1)));
-        setHistoryIndex(next);
-        setDocument(promptDocumentFromText(next < 0 ? '' : history[history.length - 1 - next]));
-        return;
-      }
+      if (event.isComposing || event.keyCode === 229 || composing.current) return;
       // Only a leading slash is a command; a slash inside a sentence is just text.
       if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !root.textContent.trim()) {
         setSlashIndex(0);
@@ -240,7 +331,7 @@ export function AgentComposer({
     };
     root.addEventListener('keydown', keydown, true);
     return () => root.removeEventListener('keydown', keydown, true);
-  }, [historyKey, historyIndex, slashOpen]);
+  }, []);
 
   useEffect(() => {
     if (prefill === undefined) return;
@@ -248,8 +339,16 @@ export function AgentComposer({
     editor.current!.focus();
   }, [prefill]);
 
-  const addFiles = (files: File[]) =>
-    void Promise.all(files.map(readAttachment)).then(added => setAttachments(current => [...current, ...added]));
+  const reading = useRef(Promise.resolve());
+  const addFiles = (files: File[]) => {
+    loading.current++;
+    reading.current = reading.current
+      .then(async () => {
+        const added = await Promise.all(files.map(readAttachment));
+        if (alive.current) setAttachments(current => [...current, ...added]);
+      })
+      .catch(e => setIssue(draftError(e, zh)));
+  };
 
   // The whole panel is a drop target; a file dropped on the message list must not leave the app.
   useEffect(() => {
@@ -279,10 +378,9 @@ export function AgentComposer({
     messageReferences?: AgentUserReference[],
     files: ComposerAttachment[] = [],
   ) => {
-    // A failed send the error card can retry stays with the card; one it cannot (sign-in, quota) goes back into the composer.
+    // Only a confirmed rejection comes back here. Keep all editable parts together.
     const payload = files.length ? files.map(({ name, mimeType, data }) => ({ name, mimeType, data })) : undefined;
-    void Promise.resolve(actions.send(message, payload, messageReferences, sent)).catch((error: unknown) => {
-      if (canRetryAgentError(error instanceof Error ? error.message : String(error))) return;
+    void Promise.resolve(actions.send(message, payload, messageReferences, sent)).catch(() => {
       setDocument(current => appendDocument(current, sent));
       setAttachments(current => [...current, ...files]);
     });
@@ -290,37 +388,201 @@ export function AgentComposer({
 
   const request = handoff?.request;
   useEffect(() => {
-    if (!handoff || !request || !handoff.claim(request.id)) return;
+    if (!handoff || !request || (request.references?.length && access.pending) || !handoff.claim(request.id)) return;
     const sending = request.submit && !state.running;
     if (sending) {
-      const handed = handoffDocument(request, project);
+      const handed = handoffDocument(request, accessible);
       send(request.text, handed, request.references);
     } else if (request.append) {
-      setDocument(current => appendHandoffReferences(current, request, project));
+      setDocument(current => appendHandoffReferences(current, request, accessible));
       editor.current!.focus();
     } else {
-      const handed = handoffDocument(request, project);
+      const handed = handoffDocument(request, accessible);
       setDocument(handed);
       editor.current!.focus();
     }
     handoff.handled(request.id, sending);
-  }, [request?.id]);
+  }, [request?.id, access.pending]);
 
-  const submit = () => {
-    if (!canSend) return;
-    const sent = document;
-    const files = attachments;
+  const reset = () => {
     setDocument(promptDocumentFromText(''));
     setAttachments([]);
+    setRecovery(undefined);
+    setIssue('');
+    setSteer(false);
     setSlashOpen(false);
-    setHistoryIndex(-1);
-    const history = JSON.parse(localStorage.getItem(historyKey) ?? '[]') as string[];
-    localStorage.setItem(historyKey, JSON.stringify([...history.filter(item => item !== text), text].slice(-50)));
-    const context = [styleId && `\n\n[设计风格: ${styleId}]`].filter(Boolean).join('');
-    send(text + context, sent, documentReferences(sent), files);
-    editor.current!.focus();
+    setReplace(undefined);
+    editor.current?.focus();
+  };
+  const failReview = (error: unknown) => {
+    setIssue(draftError(error, zh));
+    const item = /#(\d+) /.exec(String(error));
+    if (item) {
+      // The error refers to a slot in the submitted snapshot. Re-read that
+      // source under its original scope and never update a replacement by index.
+      const file = attachments[Number(item[1]) - 1];
+      if (file) {
+        const mark = (status: AttachmentStatus) =>
+          setAttachments(files => files.map(f => (f.id === file.id ? { ...f, status } : f)));
+        mark('changed');
+        if (file.source)
+          void submission({ intent: 'preview', ...file.source, thumbnail: true })
+            .then(value => {
+              if (alive.current && value && typeof value === 'object' && 'status' in value && !usable(value.status))
+                mark(value.status);
+            })
+            .catch(() => {
+              if (alive.current) mark('denied');
+            });
+      }
+    }
+    const failed = refs.filter(r => String(error).includes(': ' + r.nodeId + '.'));
+    if (failed.length) {
+      const ids = failed.map(x => x.nodeId);
+      const denied = String(error).includes('Reference access denied:');
+      if (denied) access.refresh();
+      setRecovery(
+        r => r && { ...r, missing: [...r.missing, ...ids], denied: denied ? [...r.denied, ...ids] : r.denied },
+      );
+    }
+  };
+  const beginReview = async (message: string) => {
+    if (!recovery || pending.current || review) return;
+    pending.current = true;
+    setIssue('');
+    const current = revision.current;
+    const draft: AgentDraft = {
+      id: crypto.randomUUID(),
+      revision: current,
+      origin: recovery.origin,
+      removed: recovery.removed,
+      removedAttachmentIds: recovery.removedAttachmentIds,
+      originalFiles: recovery.originals.map(file => {
+        const replacementIndex = attachments.findIndex(a => a.replaces === file.attachmentId);
+        return replacementIndex < 0 ? file : { ...file, replacementIndex };
+      }),
+      text: message,
+      draft: document,
+      references: refs,
+      attachments: attachments.map(({ name, mimeType, data, source }) => ({ name, mimeType, data, source })),
+    };
+    const route = state.running || queue?.items.length ? (steer && !attachments.length ? 'steer' : 'queue') : 'send';
+    try {
+      const ticket = (await submission({ intent: 'review', draft, route })) as ReviewTicket;
+      if (current !== revision.current || !alive.current) {
+        discard(ticket);
+        return;
+      }
+      ticketRef.current = ticket;
+      // Keep the labels shown for this ticket fixed even if the live
+      // project changes. The host revalidates access and versions at confirm.
+      const nodeNames = new Map(
+        accessible.nodes.filter(n => refs.some(r => r.nodeId === n.id)).map(n => [n.id, n.title]),
+      );
+      setReview({ ticket, draft, nodeNames });
+    } catch (e) {
+      if (alive.current) failReview(e);
+    } finally {
+      pending.current = false;
+    }
+  };
+  const confirm = async () => {
+    if (
+      !review ||
+      pending.current ||
+      ticketRef.current !== review.ticket ||
+      review.ticket.revision !== revision.current
+    )
+      return;
+    const { ticket, draft } = review;
+    pending.current = true;
+    try {
+      const handle = (await submission({ intent: 'confirm', ...ticket })) as SubmissionHandle;
+      if (!alive.current || ticket.revision !== revision.current) {
+        discard(ticket);
+        return;
+      }
+      ticketRef.current = undefined;
+      setReview(undefined);
+      const task = actions.send(draft.text, draft.attachments, draft.references, draft.draft, {
+        draft,
+        handle,
+        route: ticket.route,
+      });
+      reset();
+      // The ticket has been consumed. Delivery can last the entire turn.
+      // Release the confirmation lock for the new draft while the outbox
+      // still owns this request and serializes later sends and steering.
+      void Promise.resolve(task).catch((e: unknown) => {
+        if (alive.current) {
+          setDocument(current => appendDocument(current, document));
+          setRecovery(recovery);
+          setAttachments(current => [...current, ...attachments]);
+          failReview(e);
+        } else {
+          recoveredDrafts.set(draftKey, { draft: document, recovery: recovery! });
+          draftAttachments.set(draftKey, attachments);
+        }
+      });
+    } catch (e) {
+      ticketRef.current = undefined;
+      discard(ticket);
+      setReview(undefined);
+      if (alive.current) failReview(e);
+    } finally {
+      pending.current = false;
+    }
+  };
+  const submit = () => {
+    if (!canSend || pending.current) return;
+    const context = styleId ? '\n\n[设计风格: ' + styleId + ']' : '';
+    if (recovery) {
+      void beginReview(text + context);
+      return;
+    }
+    reset();
+    send(text + context, document, documentReferences(document), attachments);
   };
 
+  const recordRemoval = (file: ComposerAttachment) => {
+    const id = file.source?.attachmentId;
+    setIssue('');
+    setRecovery(
+      r =>
+        r && {
+          ...r,
+          removedAttachmentIds: id ? [...new Set([...r.removedAttachmentIds, id])] : r.removedAttachmentIds,
+        },
+    );
+  };
+  const changeReference = (old: string, next?: string) => {
+    const node = accessible.nodes.find(n => n.id === next);
+    setDocument(doc =>
+      node && recovery?.separate.some(q => q.nodeId === old)
+        ? appendDocument(doc, handoffDocument({ text: '', references: [{ nodeId: node.id }] }, accessible))
+        : normalizePromptDocument({
+            ...doc,
+            parts: doc.parts.flatMap(part =>
+              part.type === 'reference' && part.sourceNodeId === old
+                ? node
+                  ? [{ ...part, sourceNodeId: node.id, edgeId: node.id, label: node.title }]
+                  : []
+                : [part],
+            ),
+          }),
+    );
+    setRecovery(
+      r =>
+        r && {
+          ...r,
+          missing: r.missing.filter(id => id !== old),
+          removed: [...r.removed, labelFor(old)],
+          separate: r.separate.filter(q => q.nodeId !== old),
+        },
+    );
+    setReplace(undefined);
+    setIssue('');
+  };
   // The menu follows a leading "/query"; a space or a cleared slash ends it.
   // Internal agent helpers (canvas rules, openkino-form reply blocks) are loaded silently by tools rather than surfaced as user / commands.
   const internalSlashSkills = new Set(['openkino-canvas', 'openkino-widget-forms']);
@@ -358,8 +620,34 @@ export function AgentComposer({
 
   const editQueued = (id: string) => {
     const item = queue!.take(id);
+    if (item.origin)
+      setRecovery({
+        origin: item.origin,
+        originals:
+          item.originalFiles?.map(({ attachmentId, name, unverified }) => ({ attachmentId, name, unverified })) ?? [],
+        denied: [],
+        missing: [],
+        separate: (item.references ?? []).filter(
+          r => !documentReferences(item.draft!).some(t => t.nodeId === r.nodeId),
+        ),
+        removed: item.removed ?? [],
+        removedAttachmentIds: item.removedAttachmentIds ?? [],
+      });
     setDocument(current => appendDocument(current, item.draft as PromptDocument));
-    setAttachments(current => [...current, ...(item.attachments ?? []).map(composerAttachment)]);
+    setAttachments(current => [
+      ...current,
+      ...(item.attachments ?? []).map((file, index) => {
+        const added = composerAttachment(file);
+        const original = item.originalFiles?.find(f => f.attachmentId === file.source?.attachmentId);
+        const replaces = item.originalFiles?.find(f => f.replacementIndex === index)?.attachmentId;
+        return {
+          ...added,
+          replaces,
+          id: original?.attachmentId ?? added.id,
+          status: original?.unverified ? ('unverified' as const) : added.status,
+        };
+      }),
+    ]);
     editor.current!.focus();
   };
 
@@ -385,7 +673,7 @@ export function AgentComposer({
           className='openkino-agent-composer-input'
           placeholder={copy.agentPlaceholder}
           value={document}
-          project={project}
+          project={accessible}
           references={references}
           menu={
             slashItems.length
@@ -398,7 +686,12 @@ export function AgentComposer({
                 }
               : undefined
           }
+          onCompositionChange={value => {
+            composing.current = value;
+            if (value) loading.current++;
+          }}
           onChange={setDocument}
+          onEmptyArrowUp={recovery || attachments.length || slashOpen || openTool ? undefined : restore}
           onSubmit={submit}
           onPasteFiles={addFiles}
         />
@@ -423,29 +716,150 @@ export function AgentComposer({
             ))}
           </div>
         )}
+        {review && (
+          <HistoryReview
+            title={
+              agentChatTitle(state, zh ? '未命名会话' : 'Untitled chat').slice(0, 80) +
+              ' · ' +
+              state.sessionId.slice(-8)
+            }
+            review={review}
+            cancel={cancelReview}
+            confirm={() => void confirm()}
+          />
+        )}
+        {issue && (
+          <div role='alert' data-testid='agent-issue'>
+            {issue}
+          </div>
+        )}
+        {recovery && (
+          <section className='agent-restored' aria-live='polite'>
+            <div>
+              <strong>{zh ? '已恢复，发送前请核对' : 'Recovered · review before sending'}</strong>
+              <div>
+                {zh
+                  ? `${refs.length} 个引用 · ${available} 个可用附件 · ${unresolved} 项待处理`
+                  : `${refs.length} reference${refs.length === 1 ? '' : 's'} · ${available} available file${available === 1 ? '' : 's'} · ${unresolved} to resolve`}
+                {unverified > 0 && (zh ? ` · ${unverified} 项待核对` : ` · ${unverified} to verify`)}
+              </div>
+            </div>
+            {refs.map(({ nodeId }, index) => {
+              const invalid = missing.some(q => q.nodeId === nodeId);
+              return (
+                <div
+                  className='agent-reference-repair'
+                  key={nodeId + index}
+                  data-testid={invalid ? 'agent-issue' : undefined}
+                >
+                  <span>
+                    {labelFor(nodeId)}
+                    {invalid && (
+                      <strong className='agent-file-status'>
+                        {' '}
+                        ·{' '}
+                        {access.denied.has(nodeId) || recovery.denied.includes(nodeId)
+                          ? zh
+                            ? '无权读取'
+                            : 'No access'
+                          : !project.nodes.some(n => n.id === nodeId)
+                            ? zh
+                              ? '已删除'
+                              : 'Deleted'
+                            : zh
+                              ? '不可用'
+                              : 'Unavailable'}
+                      </strong>
+                    )}
+                  </span>
+                  <button type='button' data-testid='repair-reference' onClick={() => setReplace(nodeId)}>
+                    {zh ? '重选' : 'Replace'}
+                  </button>
+                  <button type='button' onClick={() => changeReference(nodeId)}>
+                    {zh ? '移除' : 'Remove'}
+                  </button>
+                  {replace === nodeId &&
+                    accessible.nodes.map(n => (
+                      <button
+                        type='button'
+                        key={n.id}
+                        data-replacement={n.id}
+                        onClick={() => changeReference(nodeId, n.id)}
+                      >
+                        {n.title} · {n.id.slice(-6)}
+                      </button>
+                    ))}
+                </div>
+              );
+            })}
+            {state.running && queue?.steerable && !attachments.length && (
+              <button
+                type='button'
+                data-testid='agent-route-steer'
+                aria-pressed={steer}
+                onClick={() => setSteer(value => !value)}
+              >
+                {steer ? (zh ? '改为排队' : 'Queue instead') : zh ? '引导当前轮次' : 'Steer current turn'}
+              </button>
+            )}
+            {state.running && (!steer || !!attachments.length) && (
+              <div>{zh ? '确认后完整排队' : 'Queue after confirmation'}</div>
+            )}
+          </section>
+        )}
         {attachments.length > 0 && (
           <div className='openkino-agent-attachments'>
-            {attachments.map(file => (
-              <span
+            {attachments.map((file, index) => (
+              <AttachmentCard
                 key={file.id}
-                className='openkino-agent-attachment'
-                data-testid='agent-attachment'
-                title={file.name}
-              >
-                {file.mimeType.startsWith('image/') ? (
-                  <img src={resolveMediaUrl(file.url)} alt='' />
-                ) : (
-                  <FileIcon aria-hidden='true' />
+                card={file}
+                identity={fileIdentity(
+                  recovery?.originals,
+                  file.source?.attachmentId ?? file.replaces,
+                  index,
+                  !!file.replaces,
                 )}
-                <span>{file.name}</span>
+              >
+                {recovery && (
+                  <label className='agent-replace'>
+                    {zh ? '补选' : 'Replace'}
+                    <input
+                      data-testid='attachment-replace'
+                      type='file'
+                      onChange={async e => {
+                        const selected = e.target.files?.[0];
+                        if (!selected) return;
+                        const before = revision.current;
+                        try {
+                          const replacement = await readAttachment(selected);
+                          if (!alive.current || revision.current !== before) return;
+                          setAttachments(current =>
+                            current.map(f =>
+                              f.id === file.id
+                                ? { ...replacement, replaces: file.source?.attachmentId ?? file.replaces }
+                                : f,
+                            ),
+                          );
+                          recordRemoval(file);
+                        } catch (error) {
+                          if (alive.current) setIssue(draftError(error, zh));
+                        }
+                      }}
+                    />
+                  </label>
+                )}
                 <button
+                  data-testid='attachment-remove'
                   type='button'
                   aria-label={copy.remove(file.name)}
-                  onClick={() => setAttachments(current => current.filter(item => item.id !== file.id))}
+                  onClick={() => {
+                    setAttachments(current => current.filter(item => item.id !== file.id));
+                    recordRemoval(file);
+                  }}
                 >
                   <X aria-hidden='true' />
                 </button>
-              </span>
+              </AttachmentCard>
             ))}
           </div>
         )}

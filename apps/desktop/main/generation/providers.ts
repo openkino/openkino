@@ -72,7 +72,8 @@ import {
 import { textNodeHeight } from '../../../../packages/shared/media/text-layout';
 import { adapterFor, type LocalCliAdapter } from '../media/local-cli-media';
 import { isLocalCliProvider, localCliOf, type LocalCli } from '../../../../packages/shared/media/local-cli-media';
-import { runLocalText, readLocalTextResult } from './local-text';
+import { verifyTextInputs } from '../app/renderer-commands';
+import { runLocalText, readLocalTextResult, localTextStatus } from './local-text';
 import { localTextCliOf, localTextOwner, type LocalTextCli } from '../../../../packages/shared/models/text-models';
 import { orderedReferences } from '../../../../packages/shared/domain/references';
 import type { GenerationApprovals } from '../../../../packages/shared/models/generation-authorization';
@@ -1163,6 +1164,7 @@ export class GenerationService {
         throw new Error('提示词提及的参考素材尚未生成或已丢失，未提交生成。');
     }
     if (node.kind === 'audio' && config.count !== 1) throw new Error('音频每次只能生成一条。');
+    if (node.kind === 'text') await verifyTextInputs(config, prompt, references, localTextStatus);
     const inputIssue = generationPreflightIssue(node.kind, config, prompt, references, project.assets, promptDocument);
     if (inputIssue) throw new Error(inputIssue);
     // Keep account-owned local jobs out of the next signed-in user's activity.

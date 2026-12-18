@@ -4,13 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.run_id }}-${{ github.run_attempt }}
+  cancel-in-progress: false
 
 env:
+  OPENKINO_DESKTOP_TEST_JOB: ${{ github.run_id }}-${{ github.run_attempt }}
   NODE_VERSION: "22"
   PNPM_VERSION: "12.29.0"
 
@@ -20,6 +24,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -32,6 +38,8 @@ jobs:
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install the pinned Electron binary
+        run: node scripts/acceptance/prepare-electron.mjs
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check
@@ -59,6 +67,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -71,6 +81,8 @@ jobs:
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install the pinned Electron binary
+        run: node scripts/acceptance/prepare-electron.mjs
       - run: pnpm prepare:film
       - run: pnpm typecheck
       - run: pnpm lint
@@ -81,8 +93,6 @@ jobs:
         run: node tests/project-isolation/ci.mjs native darwin ${{ matrix.arch }}
       - name: Project isolation services and recovery
         run: node tests/project-isolation/ci.mjs services darwin ${{ matrix.arch }}
-      - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
       - name: Offline Electron project switching and pause
         run: node tests/project-isolation/ci.mjs desktop darwin ${{ matrix.arch }}
       - name: Canvas insertion, keyboard and batch recovery
@@ -107,6 +117,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -135,6 +147,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -147,6 +161,8 @@ jobs:
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install the pinned Electron binary
+        run: node scripts/acceptance/prepare-electron.mjs
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check
@@ -156,8 +172,6 @@ jobs:
         run: node tests/project-isolation/ci.mjs native win32 x64
       - name: Project isolation services and recovery
         run: node tests/project-isolation/ci.mjs services win32 x64
-      - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
       - name: Offline Electron project switching and pause
         run: node tests/project-isolation/ci.mjs desktop win32 x64
       - name: Canvas insertion, keyboard and batch recovery

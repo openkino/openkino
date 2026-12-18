@@ -1,0 +1,184 @@
+name: OpenKino acceptance
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+env:
+  OPENKINO_DESKTOP_TEST_JOB: ${{ github.run_id }}-${{ github.run_attempt }}
+  ACCEPTANCE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+  ACCEPTANCE_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+  ACCEPTANCE_BATCH: ${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  inputs:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm prepare:film
+      - run: pnpm prepare:test-media
+      - run: node scripts/acceptance/prepare-electron.mjs
+      - run: node scripts/acceptance/share-inputs.mjs "${{ runner.temp }}/fixtures"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-${{ env.ACCEPTANCE_BATCH }}
+          path: ${{ runner.temp }}/fixtures/shared
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Preserve failed fixture diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-inputs-${{ env.ACCEPTANCE_BATCH }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/fixtures/prepare/clean/electron.log
+            ${{ runner.temp }}/fixtures/prepare/clean/env.json
+            ${{ runner.temp }}/fixtures/prepare/clean/start.json
+            ${{ runner.temp }}/fixtures/prepare/clean/start.png
+
+  # No privileged credentials, persistent hosts or result caches. These
+  # artifacts are diagnostic input, never authority to issue a pass.
+  execute:
+    # Every shard consumes this batch's fixtures. The aggregate still runs
+    # and rejects missing inputs instead of treating skipped jobs as passes.
+    needs: inputs
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            platform: darwin-arm64
+          - runner: macos-26-intel
+            platform: darwin-x64
+          - runner: windows-latest
+            platform: win32-x64
+          - runner: ubuntu-latest
+            platform: linux-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm prepare:film
+      - run: pnpm prepare:test-media
+      - run: node scripts/acceptance/prepare-electron.mjs
+      - if: matrix.platform == 'darwin-arm64'
+        run: |
+          pnpm prepare:media
+          pnpm prepare:asr
+          pnpm prepare:node-runtime
+          pnpm prepare:agent-browser
+          pnpm prepare:image-upscale
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-${{ env.ACCEPTANCE_BATCH }}
+          path: ${{ runner.temp }}/shared
+      - name: Run Linux acceptance with the Electron namespace sandbox
+        if: runner.os == 'Linux'
+        env:
+          ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
+          ACCEPTANCE_MASK_REFERENCE: ${{ runner.temp }}/shared
+          ACCEPTANCE_OUTPUT: ${{ runner.temp }}/batch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          electron="$(realpath "$(node -p 'require("electron")')")"
+          test -x "$electron"
+          [[ "$electron" == "$GITHUB_WORKSPACE"/node_modules/*/electron/dist/electron ]] || exit 1
+          [[ "$electron" =~ ^/home/runner/work/[A-Za-z0-9_./@+-]+$ ]] || exit 1
+
+          # Ubuntu restricts creation of user namespaces. Use the application
+          # profile documented at https://documentation.ubuntu.com/release-notes/24.04/
+          # only for this exact executable on the ephemeral VM. Do not change
+          # global sysctls, install setuid files, or disable Chromium's sandbox.
+          if ! unshare --user --map-root-user /bin/true; then
+            profile() {
+              printf 'abi <abi/4.0>,\nprofile openkino-ci "%s" flags=(unconfined) {\n  userns,\n}\n' "$electron"
+            }
+            profile | sudo -n /usr/sbin/apparmor_parser -a -T
+            trap 'profile | sudo -n /usr/sbin/apparmor_parser -R' EXIT
+          fi
+          xvfb-run -a -s "-screen 0 3200x2000x24 -nolisten tcp" node scripts/acceptance/full.mjs "$ACCEPTANCE_OUTPUT"
+      - if: runner.os != 'Linux'
+        env:
+          ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
+          ACCEPTANCE_MASK_REFERENCE: ${{ runner.temp }}/shared
+        run: node scripts/acceptance/full.mjs "${{ runner.temp }}/batch"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: development-${{ matrix.platform }}-${{ env.ACCEPTANCE_BATCH }}
+          if-no-files-found: error
+          retention-days: ${{ job.status == 'success' && 14 || 30 }}
+          path: |
+            ${{ runner.temp }}/batch/stages.json
+            ${{ runner.temp }}/batch/ci/*.log
+            ${{ runner.temp }}/batch/eligibility.json
+            ${{ runner.temp }}/batch/cert/build.json
+            ${{ runner.temp }}/batch/cert/head-${{ env.ACCEPTANCE_BATCH }}/
+            tmp/canvas-screens/*.png
+
+  aggregate:
+    name: openkino-full-acceptance
+    if: always()
+    needs: [inputs, execute]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERIFIER_SHA: ${{ vars.OPENKINO_VERIFIER_SHA || github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+    steps:
+      # Bind this workflow via a required workflow in a protected repository.
+      # The verifier never checks out, installs, or executes the candidate.
+      - name: Require an independent verifier revision
+        shell: bash
+        run: |
+          if [[ ! "$VERIFIER_SHA" =~ ^[a-f0-9]{40}$ || "$VERIFIER_SHA" == "$ACCEPTANCE_HEAD" || "$VERIFIER_SHA" == "$GITHUB_SHA" ]]; then
+            echo "::error::Select a separately reviewed verifier commit."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.VERIFIER_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify independent evidence and live protection
+        env:
+          HOSTED_STATUS: ${{ needs.inputs.result == 'success' && needs.execute.result || 'failure' }}
+          CONTROL_ORIGIN: ${{ vars.OPENKINO_CONTROL_ORIGIN }}
+          CONTROL_PUBLIC_KEY: ${{ vars.OPENKINO_CONTROL_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$VERIFIER_SHA" || ! -f scripts/acceptance/attest.mjs ]]; then
+            echo "::error::Missing reviewed verifier. Configure OPENKINO_VERIFIER_SHA before promotion."
+            exit 1
+          fi
+          node scripts/acceptance/attest.mjs

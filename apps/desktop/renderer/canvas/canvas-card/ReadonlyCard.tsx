@@ -262,7 +262,13 @@ function ReadonlyVideo({
           />
           <span>{seconds(duration)}</span>
           {selected && onPreview && (
-            <button type='button' className='icon-button' aria-label={labels.preview} onClick={onPreview}>
+            <button
+              type='button'
+              className='icon-button'
+              data-video-action='preview'
+              aria-label={labels.preview}
+              onClick={onPreview}
+            >
               <Maximize size={14} />
             </button>
           )}

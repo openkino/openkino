@@ -1,9 +1,11 @@
 // Run only against a completed production build. All gateway responses are local fixtures.
+import { requireIsolatedJob } from '../../scripts/acceptance/desktop-session.mjs';
 import { _electron, expect } from '@playwright/test';
 import { mkdtemp, writeFile, appendFile, readFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+requireIsolatedJob();
 const out = process.env.LIVE_QUOTE_OUTPUT;
 if (!out) throw Error('LIVE_QUOTE_OUTPUT is required');
 const root = await mkdtemp(path.join(tmpdir(), 'openkino-quote-e2e-'));

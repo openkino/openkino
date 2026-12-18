@@ -43,6 +43,7 @@ import { useCanvasViewport } from './use-canvas-viewport';
 import { CanvasAgentCursor } from '../agent-chat/agent-presence/AgentPresence';
 import { useCommittedCallbacks } from './use-committed-callbacks';
 import { isCanvasInteractionBlocked } from './canvas-event-origin';
+import { marqueeFrame, stopMarquee, type Marquee } from './marquee-pan';
 import { MarqueePreview } from './marquee-preview';
 import { TextGuidance } from './TextGuidance';
 import { StickyNoteControls } from './StickyNoteControls';
@@ -448,7 +449,7 @@ type Gesture = {
   captureOwner?: Element;
 } & (
   | { type: 'pan'; start: Point; viewport: Viewport }
-  | { type: 'box'; start: Point; additive: string[] }
+  | ({ type: 'box' } & Marquee)
   | {
       type: 'move';
       start: Point;
@@ -1510,6 +1511,10 @@ export function Canvas(props: Props) {
     previewFrame.cancel();
     const active = gesture.current;
     gesture.current = null;
+    if (active?.type === 'box') {
+      stopMarquee(active);
+      if (active.projectId === latestProject.current.id) setSelection(active.original);
+    }
     const owner = active?.captureOwner ?? ref.current;
     if (active && owner?.hasPointerCapture(active.pointerId)) owner.releasePointerCapture(active.pointerId);
     // Pointer cancellation/blur must not roll back the preview of an already dispatched write.
@@ -1518,6 +1523,56 @@ export function Canvas(props: Props) {
     setWire(undefined);
     setReferenceBoxSelection(undefined);
   };
+  useLayoutEffect(
+    () => () => {
+      const active = gesture.current;
+      if (active?.type !== 'box') return;
+      gesture.current = null;
+      stopMarquee(active);
+      if (active.captureOwner?.hasPointerCapture(active.pointerId))
+        active.captureOwner.releasePointerCapture(active.pointerId);
+      boxPreview.clear();
+    },
+    [boxPreview, project.id],
+  );
+
+  const marqueeScene = useRef({ displayNodes, expandedStackIds });
+  marqueeScene.current = { displayNodes, expandedStackIds };
+  const paintBox = (g: Marquee, elapsed: number, final = false) => {
+    const el = ref.current!;
+    const surface = el.getBoundingClientRect();
+    const rail = el.querySelector('.left-toolbar')?.getBoundingClientRect();
+    const current = latestViewport.current;
+    const { box, point, start, camera } = marqueeFrame(g, current, surface, rail?.right ?? surface.left, elapsed);
+    const scene = marqueeScene.current;
+    const ids = selectionFromScreenBox(scene.displayNodes, start, point, camera, g.additive, scene.expandedStackIds);
+    if (camera !== current) {
+      viewportInput.schedule(camera);
+      viewportInput.flush();
+    }
+    if (selectionKey(ids) !== selectionKey(latestSelection.current)) setSelection(ids);
+    if (!final) boxPreview.paint(box);
+  };
+
+  function panMarquee(time: number) {
+    const g = gesture.current;
+    if (g?.type !== 'box' || !g.moved) return;
+    if (
+      g.projectId !== latestProject.current.id ||
+      !ref.current?.hasPointerCapture(g.pointerId) ||
+      latestPicker.current ||
+      latestSuspended.current
+    ) {
+      cancelGesture();
+      return;
+    }
+    const elapsed = time - (g.time ?? time);
+    g.time = time;
+    // Publish selection, camera and the imperative overlay in the same paint.
+    flushSync(() => paintBox(g, elapsed));
+    if (gesture.current === g) g.frame = requestAnimationFrame(panMarquee);
+  }
+
   /** Focus loss (an Agent opening the editor or a browser window) or a lost capture is not the user
    * abandoning a drag: a moved node or resize lands at the last pointer sample, as if released there.
    * Escape, pointercancel (the system took the pointer), a project switch or a picker still cancel. */
@@ -3007,6 +3062,10 @@ export function Canvas(props: Props) {
         ...initial,
         type: 'box',
         start: p,
+        pointer: { clientX: event.clientX, clientY: event.clientY },
+        original: selection,
+        anchor: screenToWorld(p, latestViewport.current),
+        captureOwner: ref.current!,
         additive: event.shiftKey ? selection : [],
       };
       if (!event.shiftKey) setSelection([]);
@@ -3074,7 +3133,13 @@ export function Canvas(props: Props) {
     }
     if (g.type === 'connect') setWire(old => (old ? { ...old, to: p } : undefined));
     if (g.type === 'connect-input') setWire(old => (old ? { ...old, from: p } : undefined));
-    if (g.type === 'box' || g.type === 'reference-box') {
+    if (g.type === 'box') {
+      g.pointer = { clientX: event.clientX, clientY: event.clientY };
+      if (g.frame === undefined && ref.current?.hasPointerCapture(g.pointerId))
+        g.frame = requestAnimationFrame(panMarquee);
+      return;
+    }
+    if (g.type === 'reference-box') {
       const rect = {
         x: Math.min(g.start.x, p.x),
         y: Math.min(g.start.y, p.y),
@@ -3082,24 +3147,19 @@ export function Canvas(props: Props) {
         height: Math.abs(p.y - g.start.y),
       };
       setBox(rect);
-      if (g.type === 'reference-box') {
-        const picker = latestPicker.current;
-        if (picker && !picker.pending)
-          setReferenceBoxSelection(
-            referenceSelectionFromScreenBox(
-              displayNodes,
-              picker.eligibleIds,
-              g.start,
-              p,
-              latestViewport.current,
-              g.additive,
-              expandedStackIds,
-            ),
-          );
-      } else {
-        const next = selectionFromScreenBox(displayNodes, g.start, p, viewport, g.additive, expandedStackIds);
-        if (selectionKey(next) !== selectionKey(latestSelection.current)) setSelection(next);
-      }
+      const picker = latestPicker.current;
+      if (picker && !picker.pending)
+        setReferenceBoxSelection(
+          referenceSelectionFromScreenBox(
+            displayNodes,
+            picker.eligibleIds,
+            g.start,
+            p,
+            latestViewport.current,
+            g.additive,
+            expandedStackIds,
+          ),
+        );
     }
   };
   const end = async (event: GesturePointer) => {
@@ -3153,6 +3213,7 @@ export function Canvas(props: Props) {
       return;
     }
     gesture.current = null;
+    if (g.type === 'box') stopMarquee(g);
     const point = localPoint(event);
     pendingCommit.current = true;
     try {
@@ -3268,18 +3329,9 @@ export function Canvas(props: Props) {
           await dispatch(command);
         }
       }
-      if (g.type === 'box' && movedPastThreshold(g.start, point)) {
-        const hidden = resultBatchProjection(latestProject.current).hidden;
-        setSelection(
-          selectionFromScreenBox(
-            latestProject.current.nodes.filter(node => !hidden.has(node.id)),
-            g.start,
-            point,
-            latestViewport.current,
-            g.additive,
-            expandedStackIds,
-          ),
-        );
+      if (g.type === 'box' && (g.moved || movedPastThreshold(g.start, point))) {
+        g.pointer = event;
+        paintBox(g, 0, true);
       }
       if (g.type === 'connect') {
         const world = screenToWorld(point, latestViewport.current);

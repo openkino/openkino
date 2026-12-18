@@ -1,3 +1,6 @@
+import { ReferenceAccessContext } from './reference-access';
+import { HistoryAttachments } from './AgentAttachments';
+import { handoffDocument } from './outbox';
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import { createContext, memo, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -178,7 +181,12 @@ function TextPart({ text, streaming, widgets }: { text: string; streaming: boole
                 project={widgets.project}
                 interactive={widgets.interactive && !streaming}
                 onSubmit={(answer, attachments, references) =>
-                  void Promise.resolve(widgets.actions.send(answer, attachments, references)).catch(() => undefined)
+                  widgets.actions.send(
+                    answer,
+                    attachments,
+                    references,
+                    handoffDocument({ text: answer, references }, widgets.project),
+                  )
                 }
               />
             ),
@@ -268,14 +276,19 @@ function ReferenceButton({
 
 function ReferenceChip({
   reference,
+  label,
   project,
   onLocate,
 }: {
   reference: AgentUserReference;
+  label?: string;
   project: Project;
   onLocate?: (nodeId: string) => void;
 }) {
-  const node = project.nodes.find(item => item.id === reference.nodeId);
+  const zh = useDesktopLanguage()?.locale === 'zh-CN';
+  const access = useContext(ReferenceAccessContext);
+  const denied = reference.denied || access.denied.has(reference.nodeId);
+  const node = denied || access.pending ? undefined : project.nodes.find(item => item.id === reference.nodeId);
   const t = useDesktopMessage();
   if (!node)
     return (
@@ -284,8 +297,18 @@ function ReferenceChip({
         data-testid='agent-message-reference'
         data-node-id={reference.nodeId}
         data-deleted='true'
+        aria-disabled='true'
       >
-        {t('reference.deleted')}
+        {label ?? (zh ? '历史引用' : 'Previous reference')} ·{' '}
+        {denied
+          ? zh
+            ? '无权读取'
+            : 'No access'
+          : access.pending
+            ? zh
+              ? '正在核验'
+              : 'Checking'
+            : t('reference.deleted')}
       </span>
     );
   const asset = node.assetId ? project.assets[node.assetId] : undefined;
@@ -293,14 +316,15 @@ function ReferenceChip({
     <ReferenceButton
       node={node}
       asset={asset}
-      className='openkino-agent-reference-chip'
+      title={node.title}
+      className={label ? 'openkino-agent-inline-reference' : 'openkino-agent-reference-chip'}
       data-testid='agent-message-reference'
       data-node-id={reference.nodeId}
       data-deleted='false'
       onClick={() => onLocate?.(reference.nodeId)}
     >
       {asset?.kind === 'image' && <img src={resolveMediaUrl(asset.url)} alt='' draggable={false} />}
-      <span>{node.title.trim() || t(promptNodeKindMessages[node.kind])}</span>
+      <span>{label || node.title.trim() || t(promptNodeKindMessages[node.kind])}</span>
     </ReferenceButton>
   );
 }
@@ -331,10 +355,14 @@ const timeFormat = {
 /** `project` is only needed, and only passed, when the message references canvas nodes. */
 export const UserMessage = memo(function UserMessage({
   message,
+  projectId,
+  chatId,
   project,
   onLocate,
 }: {
   message: AgentMessage;
+  projectId: string;
+  chatId: string;
   project?: Project;
   onLocate?: (nodeId: string) => void;
 }) {
@@ -345,59 +373,62 @@ export const UserMessage = memo(function UserMessage({
   const findQuery = useContext(AgentFindQueryContext);
   // A match clipped by the fold could never be scrolled into view.
   const folded = text.length > 420 && !expanded && !(findQuery && text.toLowerCase().includes(findQuery.toLowerCase()));
-  const mention = message.references
-    ?.map(reference => {
-      const node = project!.nodes.find(item => item.id === reference.nodeId);
-      if (!node || !node.title.trim()) return undefined;
-      const index = text.indexOf(node.title);
-      if (index < 0) return undefined;
-      const asset = node.assetId ? project!.assets[node.assetId] : undefined;
+  const hasBody = message.document
+    ? message.document.parts.some(part => part.type !== 'text' || !!part.text.trim())
+    : !!text.trim();
+  const mentioned = new Set<string>();
+  const inlineText =
+    message.document?.parts.map((part, i) => {
+      if (part.type === 'text') return <span key={i}>{highlightFindText(part.text, findQuery)}</span>;
+      if (part.type === 'unresolved-reference' || !project) return <span key={part.id}>{part.label}</span>;
+      mentioned.add(part.sourceNodeId);
       return (
-        <>
-          {highlightFindText(text.slice(0, index), findQuery)}
-          <ReferenceButton
-            node={node}
-            asset={asset}
-            className='openkino-agent-inline-reference'
-            onClick={() => onLocate?.(reference.nodeId)}
-          >
-            {asset?.kind === 'image' && <img src={resolveMediaUrl(asset.url)} alt='' />}
-            <span>{highlightFindText(node.title, findQuery)}</span>
-          </ReferenceButton>
-          {highlightFindText(text.slice(index + node.title.length), findQuery)}
-        </>
+        <ReferenceChip
+          key={part.id}
+          label={part.label}
+          reference={message.references?.find(ref => ref.nodeId === part.sourceNodeId) ?? { nodeId: part.sourceNodeId }}
+          project={project}
+          onLocate={onLocate}
+        />
       );
-    })
-    .find(Boolean);
-  const inlineText = mention ?? highlightFindText(text, findQuery);
+    }) ?? highlightFindText(text, findQuery);
+  const extra = message.references?.filter(ref => {
+    if (mentioned.has(ref.nodeId)) return false;
+    mentioned.add(ref.nodeId);
+    return true;
+  });
   return (
-    <div className='openkino-agent-msg-user' data-testid='agent-message' data-role='user'>
+    <div
+      className='openkino-agent-msg-user'
+      data-testid='agent-message'
+      data-message-id={message.id}
+      data-turn-id={message.turnId}
+      data-request-id={message.clientRequestId}
+      data-has-attachments={message.attachments?.length ? true : undefined}
+      data-role='user'
+    >
       <time className='openkino-agent-user-meta' dateTime={new Date(message.createdAt).toISOString()}>
         {timeFormat[locale].format(message.createdAt)}
       </time>
       {message.attachments?.length ? (
-        <div className='openkino-agent-references'>
-          {message.attachments.map(file => (
-            <span key={file.path} className='openkino-agent-reference-chip' data-testid='agent-message-attachment'>
-              <span>{file.name}</span>
-            </span>
-          ))}
+        <HistoryAttachments files={message.attachments} projectId={projectId} chatId={chatId} messageId={message.id} />
+      ) : null}
+      {hasBody && (
+        <div className='openkino-agent-user-bubble' data-part-type='text' data-streaming={false} data-folded={folded}>
+          {inlineText}
         </div>
-      ) : null}
-      <div className='openkino-agent-user-bubble' data-part-type='text' data-streaming={false} data-folded={folded}>
-        {inlineText}
-      </div>
-      {message.references?.length ? (
-        <UserReferences references={message.references} project={project!} onLocate={onLocate} />
-      ) : null}
-      <div className='openkino-agent-user-actions'>
-        {text.length > 420 && (
-          <button type='button' className='openkino-agent-user-fold' onClick={() => setExpanded(value => !value)}>
-            {t(expanded ? 'agentMessage.collapsePrompt' : 'agentMessage.expandPrompt')}
-          </button>
-        )}
-        <CopyAction text={text} />
-      </div>
+      )}
+      {extra?.length ? <UserReferences references={extra} project={project!} onLocate={onLocate} /> : null}
+      {!!text.trim() && (
+        <div className='openkino-agent-user-actions'>
+          {text.length > 420 && (
+            <button type='button' className='openkino-agent-user-fold' onClick={() => setExpanded(value => !value)}>
+              {t(expanded ? 'agentMessage.collapsePrompt' : 'agentMessage.expandPrompt')}
+            </button>
+          )}
+          <CopyAction text={text} />
+        </div>
+      )}
     </div>
   );
 });
@@ -636,7 +667,14 @@ export const AssistantMessage = memo(function AssistantMessage({
       );
   return (
     <ProjectIdContext.Provider value={projectId}>
-      <div className='openkino-agent-msg-assistant' data-testid='agent-message' data-role='assistant'>
+      <div
+        className='openkino-agent-msg-assistant'
+        data-testid='agent-message'
+        data-message-id={message.id}
+        data-turn-id={message.turnId}
+        data-request-id={message.clientRequestId}
+        data-role='assistant'
+      >
         {folds ? (
           <>
             <WorkedFor

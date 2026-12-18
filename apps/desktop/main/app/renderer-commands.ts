@@ -14,3 +14,41 @@ export function safeUserCommand(command: Command): void {
     command.commands.forEach(safeUserCommand);
   }
 }
+
+import type { CanvasNode, Project, GenerationConfig, GenerationReference } from '../../../../packages/shared/ipc/types';
+import { orderedReferences } from '../../../../packages/shared/domain/references';
+import { textAdmission } from '../../../../packages/shared/models/text-admission';
+import type { LocalTextCli } from '../../../../packages/shared/models/text-models';
+
+type Probe = (cli: LocalTextCli) => Promise<{ available: boolean }>;
+export async function verifyTextInputs(
+  config: GenerationConfig,
+  prompt: string,
+  refs: GenerationReference[],
+  probe: Probe,
+  selecting = false,
+) {
+  const first = textAdmission(config, prompt, refs);
+  const available =
+    first.cli && first.selectable
+      ? await probe(first.cli).then(
+          x => x.available,
+          () => false,
+        )
+      : true;
+  const result = textAdmission(config, prompt, refs, available);
+  if (!(selecting ? result.selectable : result.canSubmit)) throw Error('TEXT_ADMISSION_' + result.code);
+}
+
+export async function verifyTextGeneration(project: Project, node: CanvasNode | undefined, probe: Probe) {
+  if (node?.kind === 'text' && node.config)
+    await verifyTextInputs(node.config, node.prompt ?? '', orderedReferences(project, node.id), probe);
+}
+
+export async function verifyTextSelection(project: Project, command: Command, probe: Probe) {
+  if (command.type === 'patch_node' && command.patch.config) {
+    const node = project.nodes.find(n => n.id === command.id);
+    if (node?.kind === 'text')
+      await verifyTextInputs(command.patch.config, node.prompt ?? '', orderedReferences(project, node.id), probe, true);
+  }
+}

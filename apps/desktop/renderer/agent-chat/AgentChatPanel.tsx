@@ -7,6 +7,7 @@ import type { Project } from '../../../../packages/shared/ipc/types';
 import { AgentChatSwitcher, type AgentChatList } from './AgentChatSwitcher';
 import { AgentComposer, type AgentRequestHandoff } from './AgentComposer';
 import { AgentModelMenu } from './AgentModelMenu';
+import { ReferenceAccessContext, useReferenceAccess } from './reference-access';
 import { AgentMessageList } from './AgentMessageList';
 import type { AgentPromptQueue } from './runtime';
 import { AGENT_SOURCE_OPTIONS, type AgentSourceOption } from '../../../../packages/shared/ipc/agent-source-options';
@@ -72,6 +73,7 @@ export function AgentChatPanel({
   onCollapse,
   onPlatformSignIn,
 }: AgentChatPanelProps) {
+  const referenceAccess = useReferenceAccess(project, state);
   const resolvedSourceOptions = sourceOptions ?? AGENT_SOURCE_OPTIONS;
   const copy = useDesktopCopy();
   // Menus portal into the panel so they keep its theme tokens and count as focus inside it.
@@ -112,29 +114,31 @@ export function AgentChatPanel({
         </span>
       </header>
 
-      <AgentMessageList
-        state={state}
-        actions={actions}
-        project={project}
-        onLocate={onLocate}
-        onPlatformSignIn={onPlatformSignIn}
-        empty={<EmptyAgentState onPromptSelect={setPrefill} />}
-      />
+      <ReferenceAccessContext.Provider value={referenceAccess}>
+        <AgentMessageList
+          state={state}
+          actions={actions}
+          project={project}
+          onLocate={onLocate}
+          onPlatformSignIn={onPlatformSignIn}
+          empty={<EmptyAgentState onPromptSelect={setPrefill} />}
+        />
 
-      <AgentComposer
-        state={state}
-        actions={actions}
-        project={project}
-        selection={selection}
-        queue={queue}
-        handoff={handoff}
-        prefill={prefill}
-        focusRequest={focusRequest}
-        menuContainer={panel}
-        statusBar={
-          <AgentModelMenu state={state} actions={actions} sourceOptions={resolvedSourceOptions} container={panel} />
-        }
-      />
+        <AgentComposer
+          state={state}
+          actions={actions}
+          project={project}
+          selection={selection}
+          queue={queue}
+          handoff={handoff}
+          prefill={prefill}
+          focusRequest={focusRequest}
+          menuContainer={panel}
+          statusBar={
+            <AgentModelMenu state={state} actions={actions} sourceOptions={resolvedSourceOptions} container={panel} />
+          }
+        />
+      </ReferenceAccessContext.Provider>
       {/* Portaled: the panel is display:none while collapsed but the turn keeps running. */}
       <AgentHalo running={state.running} />
     </aside>

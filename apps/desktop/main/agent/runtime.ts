@@ -19,6 +19,10 @@ export interface RuntimeMcpServer {
 export interface RuntimeContext {
   /** Recheck the host admission after adapter startup and before sending a prompt. */
   assertTurn?(): void;
+  beforePrompt?(): void;
+  turnId?: string;
+  clientRequestId?: string;
+  document?: import('../../../../packages/shared/media/prompt-document').PromptDocument;
   cwd?: string;
   dataRoot?: string;
   /** Directories put first on the agent's PATH: the app's own ffmpeg/ffprobe, so shell work matches every user's install. */ binDirectories?: string[];
@@ -34,7 +38,7 @@ export interface RuntimeContext {
   appRoot?: string;
   codexHome?: string;
   references?: AgentUserReference[];
-  attachments?: (AgentAttachment & { path: string })[];
+  attachments?: (AgentAttachment & { path: string; digest?: string; attachmentId?: string })[];
   requestPermission?(payload: PermissionApprovalPayload): Promise<ApprovalDecision>;
   requestElicitation?(request: Omit<AgentElicitation, 'id'>): Promise<AgentElicitationAnswer>;
 }
@@ -59,6 +63,7 @@ export interface AgentRuntime {
   /** Adds to the running turn; false when no turn could take it. */ steer?(
     text: string,
     references?: AgentUserReference[],
+    context?: RuntimeContext,
   ): Promise<boolean>;
   cancel(): Promise<void>;
   dispose(): Promise<void>;

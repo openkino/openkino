@@ -100,7 +100,7 @@ export class AcpRuntime implements AgentRuntime {
 
   private steerable = false;
 
-  private openSteer?: (text: string, references?: AgentUserReference[]) => Promise<void>;
+  private openSteer?: (text: string, references?: AgentUserReference[], context?: RuntimeContext) => Promise<void>;
 
   private claimInterjection?: () => boolean;
 
@@ -437,14 +437,25 @@ export class AcpRuntime implements AgentRuntime {
       parts: [{ type: 'text', text }],
       ...(context.references?.length ? { references: context.references } : {}),
       ...messageAttachments(context),
+      turnId: context.turnId,
+      clientRequestId: context.clientRequestId,
+      document: context.document,
     };
     await this.store.appendMessage(this.projectId, chatId, user);
-    let assistant: AgentMessage = { id: randomUUID(), role: 'assistant', createdAt: Date.now(), parts: [] };
+    let assistant: AgentMessage = {
+      turnId: context.turnId,
+      clientRequestId: context.clientRequestId,
+      id: randomUUID(),
+      role: 'assistant',
+      createdAt: Date.now(),
+      parts: [],
+    };
     await this.store.appendMessage(this.projectId, chatId, assistant);
     // Tools can finish after their prompt ends. Recover their owners from the transcript before consuming the next turn's updates.
     const writer = this.updateWriter(chatId, await this.toolOwners(chatId), () => assistant);
     try {
       context.assertTurn?.();
+      context.beforePrompt?.();
     } catch (error) {
       await this.store.retractTurn(this.projectId, chatId, [user.id, assistant.id]);
       throw error;
@@ -483,16 +494,27 @@ export class AcpRuntime implements AgentRuntime {
       }
     })();
     // A steer is the user speaking mid-turn, so what the agent says next belongs below it.
-    this.openSteer = async (steerText, references) => {
+    this.openSteer = async (steerText, references, submission) => {
       await writer.close();
+      const clientRequestId = submission?.clientRequestId ?? randomUUID();
       await this.store.appendMessage(this.projectId, chatId, {
         id: randomUUID(),
         role: 'user',
         createdAt: Date.now(),
         parts: [{ type: 'text', text: steerText }],
+        turnId: context.turnId,
+        clientRequestId,
+        document: submission?.document,
         ...(references?.length ? { references } : {}),
       });
-      assistant = { id: randomUUID(), role: 'assistant', createdAt: Date.now(), parts: [] };
+      assistant = {
+        turnId: context.turnId,
+        clientRequestId,
+        id: randomUUID(),
+        role: 'assistant',
+        createdAt: Date.now(),
+        parts: [],
+      };
       await this.store.appendMessage(this.projectId, chatId, assistant);
     };
     const opened = assistant;
@@ -747,25 +769,29 @@ export class AcpRuntime implements AgentRuntime {
       });
   }
 
-  async steer(text: string, references?: AgentUserReference[]) {
-    if (!this.openSteer) return false;
+  async steer(text: string, references?: AgentUserReference[], context?: RuntimeContext) {
+    const append = this.openSteer;
+    if (!append || context?.attachments?.length || (references?.length && !context?.turnContext)) return false;
     if (this.kind === 'antigravity') {
-      if (!this.claimInterjection!()) return false;
-      await this.openSteer(text, references);
-      // A failed prompt reaches the turn through nextUpdate, which rejects with the same error.
+      // This adapter supersedes the active prompt on interjection.
+      if (references?.length || !this.claimInterjection!()) return false;
+      await append(text, references, context);
+      context?.beforePrompt?.();
       this.session!.prompt([{ type: 'text', text }]).catch(() => {});
       return true;
     }
     if (!this.steerable) return false;
+    const prompt = references?.length ? promptText(text, context!) : text;
+    context?.beforePrompt?.();
     const result = await this.wait(
       this.connection!.agent.request<{ outcome?: string }>('_session/steering', {
         sessionId: this.session!.sessionId,
-        prompt: [{ type: 'text', text }],
+        prompt: [{ type: 'text', text: prompt }],
         _meta: { steering: { idleBehavior: 'promptRequired' } },
       }),
     );
     if (result.outcome === 'promptRequired') return false;
-    await this.openSteer(text, references);
+    await append(text, references, context);
     return true;
   }
 
