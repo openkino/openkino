@@ -1,6 +1,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
-module.exports = (dir, file) => {
+// Windows may report a refused open as EPERM. Missing files and I/O
+// failures must not satisfy the read-denial check.
+const denied = error => error.code === 'EACCES' || (process.platform === 'win32' && error.code === 'EPERM');
+
+function revoke(dir, file) {
   let restoreRead;
   // Only touch a new, regular attachment below this disposable profile.
   const root = fs.realpathSync(dir) + path.sep;
@@ -24,10 +28,12 @@ module.exports = (dir, file) => {
     restoreRead = () => fs.chmodSync(file, meta.mode & 0o777);
   }
   try {
-    require('node:assert/strict').throws(() => fs.readFileSync(file), { code: 'EACCES' });
+    require('node:assert/strict').throws(() => fs.readFileSync(file), denied);
   } catch (error) {
     restoreRead();
     throw error;
   }
   return restoreRead;
-};
+}
+
+module.exports = { revoke, denied };

@@ -2,6 +2,7 @@
 // Only the CLI session and the OS shell are replaced. Store, IPC hub, model
 // guards, document commands, message assembly and receipts are the real ones.
 const { app, ipcMain } = require('electron');
+const { revoke, denied: readDenied } = require('./unreadable.cjs');
 const fs = require('node:fs'),
   path = require('node:path'),
   { createHash, randomUUID } = require('node:crypto');
@@ -129,7 +130,7 @@ module.exports = async ({ root, name, test, dump }) => {
     try {
       return hash(fs.readFileSync(file));
     } catch (error) {
-      if (error.code === 'EACCES' && restoreRead) return null;
+      if (restoreRead && readDenied(error)) return null;
       throw error;
     }
   };
@@ -315,7 +316,7 @@ module.exports = async ({ root, name, test, dump }) => {
     if (status === '同路径替换') fs.writeFileSync(file, bytes(files[1]));
     if (status === '删除' || status === 'delete') fs.renameSync(file, file + '.missing');
     if (status === '撤权' || status === 'deny') {
-      restoreRead = require('./unreadable.cjs')(dir, file);
+      restoreRead = revoke(dir, file);
     }
     if (status === 'link') {
       fs.renameSync(file, file + '.original');
