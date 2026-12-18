@@ -85,7 +85,11 @@ module.exports = async ({ test, run, bench, click, wait, png, dump, c, down, mov
       const top = view.getBoundingClientRect().top;
       const rects = qa('[data-testid=agent-message]').map(n => {
         const b = n.getBoundingClientRect();
-        return { id: n.dataset.messageId ?? n.innerText.match(/Row\d+/)?.[0], y: b.top - top, h: b.height };
+        return {
+          id: n.dataset.messageId ?? n.innerText.match(/Row\d+/)?.[0]?.replace(/^Row/, 'row-'),
+          y: b.top - top,
+          h: b.height,
+        };
       });
       const e = q('[data-testid=agent-input]');
       const r = {
