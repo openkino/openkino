@@ -7,10 +7,14 @@ const denied = error => error.code === 'EACCES' || (process.platform === 'win32'
 function revoke(dir, file) {
   let restoreRead;
   // Only touch a new, regular attachment below this disposable profile.
-  const root = fs.realpathSync(dir) + path.sep;
+  // The store uses promises.realpath (libuv). Use the same path spelling
+  // here on Windows, where JS realpathSync can retain a DOS alias.
+  const canonical = process.platform === 'win32' ? fs.realpathSync.native : fs.realpathSync;
+  const root = canonical(dir) + path.sep;
   const meta = fs.lstatSync(file);
-  if (!file.startsWith(root) || file !== fs.realpathSync(file) || !meta.isFile() || meta.nlink !== 1)
-    throw Error('Unexpected attachment fixture');
+  if (!file.startsWith(root)) throw Error('Unexpected attachment fixture outside profile');
+  if (file !== canonical(file)) throw Error('Unexpected attachment fixture alias');
+  if (!meta.isFile() || meta.nlink !== 1) throw Error('Unexpected attachment fixture type or links');
   fs.readFileSync(file);
   if (process.platform === 'win32') {
     // chmod on Windows only toggles read-only. Deny file data reads,

@@ -1,5 +1,14 @@
 import { expect, it } from 'vitest';
-import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, readFileSync, rmSync, linkSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  realpathSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  linkSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import access from '../scripts/acceptance/unreadable.cjs';
@@ -13,7 +22,7 @@ it('distinguishes Windows permission errors from unrelated filesystem failures',
 });
 
 it('denies actual reads of only the isolated fixture and restores the original file', () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'kino-access-')));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'kino-access-')));
   const profile = join(root, 'profile');
   const file = join(profile, 'image.png');
   const other = join(root, 'image.png');
@@ -21,6 +30,13 @@ it('denies actual reads of only the isolated fixture and restores the original f
     mkdirSync(profile);
     for (const path of [file, other]) writeFileSync(path, 'fixture');
     expect(() => revoke(profile, other)).toThrow(/Unexpected attachment/);
+    const alias = join(profile, 'alias');
+    const outside = join(root, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'alias.png'), 'untouched');
+    symlinkSync(outside, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    expect(() => revoke(profile, join(alias, 'alias.png'))).toThrow(/Unexpected attachment/);
+    expect(readFileSync(join(outside, 'alias.png'), 'utf8')).toBe('untouched');
     const restore = revoke(profile, file);
     try {
       expect(() => readFileSync(file)).toThrow(
