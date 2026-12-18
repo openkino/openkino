@@ -263,8 +263,8 @@ export class ChatStore {
   async appendMessage(projectId: string, chatId: string, message: AgentMessage) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
-      messages.push(message);
       await this.appendRecord(projectId, chatId, message);
+      messages.push(message);
       this.changed(chatId, message.id, message.parts);
       this.notify?.(projectId, chatId, { type: 'message', message });
       return message;
@@ -345,8 +345,9 @@ export class ChatStore {
       if ('output' in part) part = { ...part, output: await this.storeToolImages(projectId, chatId, part.output) };
       const message = messages.find(item => item.id === messageId);
       if (!message) throw new Error(`message not found: ${messageId}`);
-      const index = message.parts.push(part) - 1;
+      const index = message.parts.length;
       await this.appendRecord(projectId, chatId, { messageId, index, part });
+      message.parts.push(part);
       this.changed(chatId, messageId, [part]);
       this.notify?.(projectId, chatId, { type: 'part', messageId, part });
       return part;
@@ -361,18 +362,19 @@ export class ChatStore {
       if (!message) throw new Error(`message not found: ${messageId}`);
       const index = message.parts.findIndex(part => 'id' in part && part.id === partId);
       if (index < 0) throw new Error(`part not found: ${partId}`);
-      message.parts[index] = { ...message.parts[index], ...patch } as AgentPart;
+      const part = { ...message.parts[index], ...patch } as AgentPart;
       const streamKey = this.streamKey(chatId, messageId, partId);
       if (isStreamDelta(patch)) {
         const count = (this.streamDeltaCounts.get(streamKey) ?? 0) + 1;
         if (count === STREAM_SNAPSHOT_INTERVAL) {
-          await this.appendRecord(projectId, chatId, { messageId, index, part: message.parts[index] });
+          await this.appendRecord(projectId, chatId, { messageId, index, part });
           this.streamDeltaCounts.delete(streamKey);
         } else this.streamDeltaCounts.set(streamKey, count);
       } else {
         this.streamDeltaCounts.delete(streamKey);
-        await this.appendRecord(projectId, chatId, { messageId, index, part: message.parts[index] });
+        await this.appendRecord(projectId, chatId, { messageId, index, part });
       }
+      message.parts[index] = part;
       this.changed(chatId, messageId, [message.parts[index]]);
       this.notify?.(projectId, chatId, { type: 'part', messageId, part: message.parts[index] });
       return message.parts[index];

@@ -57,6 +57,16 @@ export const videoEditorRequestSchema = z.discriminatedUnion('action', [
       nodeIds: z.array(z.string().min(1)).min(1).max(500),
     })
     .strict(),
+  // Native desktop only. Never creates a render or switches projects.
+  z
+    .object({
+      action: z.enum(['inspect_export', 'resume_export']),
+      projectId: z.string().min(1).max(200),
+      nodeId: z.string().min(1).max(200),
+      exportId: z.string().min(1).max(200),
+      base: z.string().regex(/^[a-f0-9]{16}$/),
+    })
+    .strict(),
   z.object({ action: z.literal('export'), projectId: z.string().min(1), nodeId: z.string().min(1) }).strict(),
   z.object({ action: z.literal('format'), projectId: z.string().min(1), nodeId: z.string().min(1) }).strict(),
   z

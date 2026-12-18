@@ -3,6 +3,7 @@ import type { CanvasNode } from '../../../../packages/shared/ipc/types';
 import type { Dispatch } from '../App';
 import { kindLabels } from './ui';
 import {
+  draftTarget,
   getProjectTextDraft,
   registerProjectDraft,
   retainProjectTextDraft,
@@ -50,7 +51,7 @@ export function useNodeDraft(
           id: node.id,
           patch: { [field]: writing },
         },
-        { projectId, revision: current.revision },
+        await draftTarget(current, live),
       );
       return Boolean(
         saved && saved.id === projectId && saved.nodes.find(item => item.id === node.id)?.[field] === writing,

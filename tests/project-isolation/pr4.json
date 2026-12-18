@@ -1,0 +1,734 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T05-ui12",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "用户与内置任务",
+      "action": "两方基于同一版本改同一键。按参与方 1、2 的顺序放行。",
+      "check": "首个成功，后一个报告冲突。目标版本只推进一次。",
+      "params": {
+        "variant": "ui12",
+        "releaseOrder": "12",
+        "actors": ["ui", "agent"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 1,
+        "winner": 1
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "T05-ui21",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "用户与内置任务",
+      "action": "两方基于同一版本改同一键。按参与方 2、1 的顺序放行。",
+      "check": "首个成功，后一个报告冲突。目标版本只推进一次。",
+      "params": {
+        "variant": "ui21",
+        "releaseOrder": "21",
+        "actors": ["ui", "agent"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 1,
+        "winner": 2
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "T05-mcp12",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "获准的外部写与用户",
+      "action": "两方基于同一版本改同一键。按参与方 1、2 的顺序放行。",
+      "check": "首个成功，后一个报告冲突。目标版本只推进一次。",
+      "params": {
+        "variant": "mcp12",
+        "releaseOrder": "12",
+        "actors": ["external", "ui"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 1,
+        "winner": 1
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "T05-mcp21",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "获准的外部写与用户",
+      "action": "两方基于同一版本改同一键。按参与方 2、1 的顺序放行。",
+      "check": "首个成功，后一个报告冲突。目标版本只推进一次。",
+      "params": {
+        "variant": "mcp21",
+        "releaseOrder": "21",
+        "actors": ["external", "ui"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 1,
+        "winner": 2
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "T05-agent12",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "两个内置轮次",
+      "action": "两方基于同一版本改同一键。按参与方 1、2 的顺序放行。",
+      "check": "首个成功，后一个报告冲突。目标版本只推进一次。",
+      "params": {
+        "variant": "agent12",
+        "releaseOrder": "12",
+        "actors": ["agent1", "agent2"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 1,
+        "winner": 1
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T05-agent21",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "两个内置轮次",
+      "action": "两方基于同一版本改同一键。按参与方 2、1 的顺序放行。",
+      "check": "首个成功，后一个报告冲突。目标版本只推进一次。",
+      "params": {
+        "variant": "agent21",
+        "releaseOrder": "21",
+        "actors": ["agent1", "agent2"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 1,
+        "winner": 2
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "T05-draft",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "未保存草稿",
+      "action": "用户保留同一目标的未保存草稿，放行外部写操作。",
+      "check": "原草稿不被覆盖，冲突或等待可见。",
+      "params": {
+        "variant": "draft"
+      },
+      "expect": {
+        "overwrites": 0,
+        "draftPreserved": true,
+        "blockedWrites": 1
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "T05-multi",
+      "group": "T05",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "四方并发写",
+      "action": "用户、内置、获权外部和作业都基于同一版本改同一目标。按固定顺序逐个交换首位。",
+      "check": "每轮一个生效，三份冲突可追溯。无静默覆盖。",
+      "params": {
+        "variant": "multi",
+        "eachFirstWriter": ["ui", "agent", "external", "job"]
+      },
+      "expect": {
+        "commitsCount": 1,
+        "conflicts": 3,
+        "overwrites": 0
+      },
+      "phases": ["readSameTarget", "stageWriters", "orderCommits", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W01-123",
+      "group": "W01",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "不同目标 123",
+      "action": "共享项目基线的三笔独立结果，依次放行 1、2、3。",
+      "check": "三个目标各更新一次。冷读全部可见，不被无关修订阻塞。",
+      "params": {
+        "variant": "123",
+        "order": "123"
+      },
+      "expect": {
+        "perKeyCommits": [1, 1, 1],
+        "conflicts": 0,
+        "coldMatches": true
+      },
+      "phases": ["prepareThree", "applyInOrder", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W01-132",
+      "group": "W01",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "不同目标 132",
+      "action": "共享项目基线的三笔独立结果，依次放行 1、3、2。",
+      "check": "三个目标各更新一次。冷读全部可见，不被无关修订阻塞。",
+      "params": {
+        "variant": "132",
+        "order": "132"
+      },
+      "expect": {
+        "perKeyCommits": [1, 1, 1],
+        "conflicts": 0,
+        "coldMatches": true
+      },
+      "phases": ["prepareThree", "applyInOrder", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W01-213",
+      "group": "W01",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "不同目标 213",
+      "action": "共享项目基线的三笔独立结果，依次放行 2、1、3。",
+      "check": "三个目标各更新一次。冷读全部可见，不被无关修订阻塞。",
+      "params": {
+        "variant": "213",
+        "order": "213"
+      },
+      "expect": {
+        "perKeyCommits": [1, 1, 1],
+        "conflicts": 0,
+        "coldMatches": true
+      },
+      "phases": ["prepareThree", "applyInOrder", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W01-231",
+      "group": "W01",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "不同目标 231",
+      "action": "共享项目基线的三笔独立结果，依次放行 2、3、1。",
+      "check": "三个目标各更新一次。冷读全部可见，不被无关修订阻塞。",
+      "params": {
+        "variant": "231",
+        "order": "231"
+      },
+      "expect": {
+        "perKeyCommits": [1, 1, 1],
+        "conflicts": 0,
+        "coldMatches": true
+      },
+      "phases": ["prepareThree", "applyInOrder", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W01-312",
+      "group": "W01",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "不同目标 312",
+      "action": "共享项目基线的三笔独立结果，依次放行 3、1、2。",
+      "check": "三个目标各更新一次。冷读全部可见，不被无关修订阻塞。",
+      "params": {
+        "variant": "312",
+        "order": "312"
+      },
+      "expect": {
+        "perKeyCommits": [1, 1, 1],
+        "conflicts": 0,
+        "coldMatches": true
+      },
+      "phases": ["prepareThree", "applyInOrder", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W01-321",
+      "group": "W01",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "不同目标 321",
+      "action": "共享项目基线的三笔独立结果，依次放行 3、2、1。",
+      "check": "三个目标各更新一次。冷读全部可见，不被无关修订阻塞。",
+      "params": {
+        "variant": "321",
+        "order": "321"
+      },
+      "expect": {
+        "perKeyCommits": [1, 1, 1],
+        "conflicts": 0,
+        "coldMatches": true
+      },
+      "phases": ["prepareThree", "applyInOrder", "coldRead"],
+      "suite": "regression"
+    },
+    {
+      "id": "W02-target",
+      "group": "W02",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "目标自身变化",
+      "action": "三笔回写前只改第二个目标的目标自身。",
+      "check": "仅第二笔冲突且保留手工修改。其他两笔成功。",
+      "params": {
+        "variant": "target"
+      },
+      "expect": {
+        "perKeyCommits": [1, 0, 1],
+        "conflicts": 1,
+        "userValueKept": true
+      },
+      "phases": ["prepareThree", "mutateOne", "deliverAll"],
+      "suite": "regression"
+    },
+    {
+      "id": "W02-input",
+      "group": "W02",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "依赖输入变化",
+      "action": "三笔回写前只改第二个目标的依赖输入。",
+      "check": "仅第二笔冲突且保留手工修改。其他两笔成功。",
+      "params": {
+        "variant": "input"
+      },
+      "expect": {
+        "perKeyCommits": [1, 0, 1],
+        "conflicts": 1,
+        "userValueKept": true
+      },
+      "phases": ["prepareThree", "mutateOne", "deliverAll"],
+      "suite": "regression"
+    },
+    {
+      "id": "W02-reference",
+      "group": "W02",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "引用版本变化",
+      "action": "三笔回写前只改第二个目标的引用版本。",
+      "check": "仅第二笔冲突且保留手工修改。其他两笔成功。",
+      "params": {
+        "variant": "reference"
+      },
+      "expect": {
+        "perKeyCommits": [1, 0, 1],
+        "conflicts": 1,
+        "userValueKept": true
+      },
+      "phases": ["prepareThree", "mutateOne", "deliverAll"],
+      "suite": "regression"
+    },
+    {
+      "id": "W03-saved",
+      "group": "W03",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "桌面",
+      "title": "无草稿",
+      "action": "切走前无草稿。后台更新后切回，触发旧版本自动保存。",
+      "check": "旧缓存不覆盖新版本。草稿如存在则可找回。",
+      "params": {
+        "variant": "saved"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "draftLoss": 0,
+        "coldMatches": true
+      },
+      "phases": ["leaveView", "updateBackground", "returnAndAutosave"],
+      "suite": "system"
+    },
+    {
+      "id": "W03-draft",
+      "group": "W03",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "桌面",
+      "title": "保留草稿",
+      "action": "切走前保留草稿。后台更新后切回，触发旧版本自动保存。",
+      "check": "旧缓存不覆盖新版本。草稿如存在则可找回。",
+      "params": {
+        "variant": "draft"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "draftLoss": 0,
+        "coldMatches": true
+      },
+      "phases": ["leaveView", "updateBackground", "returnAndAutosave"],
+      "suite": "system"
+    },
+    {
+      "id": "W04-network",
+      "group": "W04",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "外部请求等待",
+      "action": "X 等待外部请求，在放行前提交 X 的独立键与 Y 的键。",
+      "check": "两笔提交均先于等待结束，长操作未占用写锁。",
+      "params": {
+        "variant": "network"
+      },
+      "expect": {
+        "independentCommitsBeforeRelease": 2
+      },
+      "phases": ["holdSlowStep", "commitIndependent", "release"],
+      "suite": "regression"
+    },
+    {
+      "id": "W04-approval",
+      "group": "W04",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "审批等待",
+      "action": "X 等待审批，在放行前提交 X 的独立键与 Y 的键。",
+      "check": "两笔提交均先于等待结束，长操作未占用写锁。",
+      "params": {
+        "variant": "approval"
+      },
+      "expect": {
+        "independentCommitsBeforeRelease": 2
+      },
+      "phases": ["holdSlowStep", "commitIndependent", "release"],
+      "suite": "regression"
+    },
+    {
+      "id": "W04-compute",
+      "group": "W04",
+      "area": "并发与草稿",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "长计算等待",
+      "action": "X 等待长计算，在放行前提交 X 的独立键与 Y 的键。",
+      "check": "两笔提交均先于等待结束，长操作未占用写锁。",
+      "params": {
+        "variant": "compute"
+      },
+      "expect": {
+        "independentCommitsBeforeRelease": 2
+      },
+      "phases": ["holdSlowStep", "commitIndependent", "release"],
+      "suite": "regression"
+    },
+    {
+      "id": "D01-staged",
+      "group": "D01",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "进程",
+      "title": "暂存后强停",
+      "action": "暂存后、事务提交前强停，冷启动两次。",
+      "check": "两次均读到此前确认版本，无悬空引用或半份变更。",
+      "params": {
+        "variant": "staged"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "coldReads": ["old", "old"],
+        "brokenRefs": 0
+      },
+      "phases": ["stageBeforeCommit", "terminate", "restartTwice"],
+      "suite": "system"
+    },
+    {
+      "id": "D01-publishing",
+      "group": "D01",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "进程",
+      "title": "索引切换前强停",
+      "action": "索引切换前、事务提交前强停，冷启动两次。",
+      "check": "两次均读到此前确认版本，无悬空引用或半份变更。",
+      "params": {
+        "variant": "publishing"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "coldReads": ["old", "old"],
+        "brokenRefs": 0
+      },
+      "phases": ["stageBeforeCommit", "terminate", "restartTwice"],
+      "suite": "system"
+    },
+    {
+      "id": "D02-response",
+      "group": "D02",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "进程",
+      "title": "成功响应前强停",
+      "action": "事务已持久化，成功响应前强停。重启按相同操作号核实。",
+      "check": "恢复原操作，不二次提交。已提交事实可靠可查。",
+      "params": {
+        "variant": "response"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "reapplied": 0,
+        "receipt": "committed"
+      },
+      "phases": ["commitBeforeReply", "terminate", "recoverByOperation"],
+      "suite": "smoke"
+    },
+    {
+      "id": "D02-receipt",
+      "group": "D02",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "进程",
+      "title": "派生回执更新前强停",
+      "action": "事务已持久化，派生回执更新前强停。重启按相同操作号核实。",
+      "check": "恢复原操作，不二次提交。已提交事实可靠可查。",
+      "params": {
+        "variant": "receipt"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "reapplied": 0,
+        "receipt": "committed"
+      },
+      "phases": ["commitBeforeReply", "terminate", "recoverByOperation"],
+      "suite": "system"
+    },
+    {
+      "id": "D03-record-full",
+      "group": "D03",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "存储写满",
+      "action": "保存数据记录时模拟存储写满。排除故障后重试一次。",
+      "check": "失败不报成功，旧版完整。重试后仅一次有效保存。",
+      "params": {
+        "variant": "record-full"
+      },
+      "expect": {
+        "falseSuccesses": 0,
+        "previousIntact": true,
+        "successfulSaves": 1
+      },
+      "phases": ["injectWriteError", "save", "restoreStorage", "retry"],
+      "suite": "regression"
+    },
+    {
+      "id": "D03-record-denied",
+      "group": "D03",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "写入权限拒绝",
+      "action": "保存数据记录时模拟写入权限拒绝。排除故障后重试一次。",
+      "check": "失败不报成功，旧版完整。重试后仅一次有效保存。",
+      "params": {
+        "variant": "record-denied"
+      },
+      "expect": {
+        "falseSuccesses": 0,
+        "previousIntact": true,
+        "successfulSaves": 1
+      },
+      "phases": ["injectWriteError", "save", "restoreStorage", "retry"],
+      "suite": "regression"
+    },
+    {
+      "id": "D03-version-full",
+      "group": "D03",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "存储写满",
+      "action": "保存版本清单时模拟存储写满。排除故障后重试一次。",
+      "check": "失败不报成功，旧版完整。重试后仅一次有效保存。",
+      "params": {
+        "variant": "version-full"
+      },
+      "expect": {
+        "falseSuccesses": 0,
+        "previousIntact": true,
+        "successfulSaves": 1
+      },
+      "phases": ["injectWriteError", "save", "restoreStorage", "retry"],
+      "suite": "regression"
+    },
+    {
+      "id": "D03-version-denied",
+      "group": "D03",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "写入权限拒绝",
+      "action": "保存版本清单时模拟写入权限拒绝。排除故障后重试一次。",
+      "check": "失败不报成功，旧版完整。重试后仅一次有效保存。",
+      "params": {
+        "variant": "version-denied"
+      },
+      "expect": {
+        "falseSuccesses": 0,
+        "previousIntact": true,
+        "successfulSaves": 1
+      },
+      "phases": ["injectWriteError", "save", "restoreStorage", "retry"],
+      "suite": "regression"
+    },
+    {
+      "id": "D03-draft-full",
+      "group": "D03",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "存储写满",
+      "action": "保存草稿时模拟存储写满。排除故障后重试一次。",
+      "check": "失败不报成功，旧版完整。重试后仅一次有效保存。",
+      "params": {
+        "variant": "draft-full"
+      },
+      "expect": {
+        "falseSuccesses": 0,
+        "previousIntact": true,
+        "successfulSaves": 1
+      },
+      "phases": ["injectWriteError", "save", "restoreStorage", "retry"],
+      "suite": "regression"
+    },
+    {
+      "id": "D03-draft-denied",
+      "group": "D03",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "集成",
+      "title": "写入权限拒绝",
+      "action": "保存草稿时模拟写入权限拒绝。排除故障后重试一次。",
+      "check": "失败不报成功，旧版完整。重试后仅一次有效保存。",
+      "params": {
+        "variant": "draft-denied"
+      },
+      "expect": {
+        "falseSuccesses": 0,
+        "previousIntact": true,
+        "successfulSaves": 1
+      },
+      "phases": ["injectWriteError", "save", "restoreStorage", "retry"],
+      "suite": "regression"
+    },
+    {
+      "id": "D04-pre",
+      "group": "D04",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "进程",
+      "title": "确认前中断",
+      "action": "正式版 V 不变，草稿 D 保存确认前强停，再读取。",
+      "check": "正式版仍为 V。不得宣称未确认草稿已保存。",
+      "params": {
+        "variant": "pre"
+      },
+      "expect": {
+        "formal": "V",
+        "falseSuccesses": 0
+      },
+      "phases": ["saveBase", "stageDraft", "terminate", "reopen"],
+      "suite": "system"
+    },
+    {
+      "id": "D04-post",
+      "group": "D04",
+      "area": "持久化",
+      "stage": "PR4",
+      "layer": "进程",
+      "title": "确认后中断",
+      "action": "正式版 V 不变，草稿 D 保存确认后强停，再读取。",
+      "check": "正式版 V 与草稿 D 可分别找回。",
+      "params": {
+        "variant": "post"
+      },
+      "expect": {
+        "formal": "V",
+        "draft": "D"
+      },
+      "phases": ["saveBase", "stageDraft", "terminate", "reopen"],
+      "suite": "system"
+    }
+  ]
+}

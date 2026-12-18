@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T17-repeat",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "重复投递",
+      "action": "同轮两次等待。重复投递后重新获取权威状态。",
+      "check": "两次等待分别去重，终态不倒退，不触发隐式动作。",
+      "params": {
+        "variant": "repeat"
+      },
+      "expect": {
+        "uniqueWaits": 2,
+        "stateRegressions": 0,
+        "implicitActions": 0
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-missing",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "丢失通知",
+      "action": "同轮两次等待。丢失通知后重新获取权威状态。",
+      "check": "两次等待分别去重，终态不倒退，不触发隐式动作。",
+      "params": {
+        "variant": "missing"
+      },
+      "expect": {
+        "uniqueWaits": 2,
+        "stateRegressions": 0,
+        "implicitActions": 0
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-reverse",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "颠倒顺序",
+      "action": "同轮两次等待。颠倒顺序后重新获取权威状态。",
+      "check": "两次等待分别去重，终态不倒退，不触发隐式动作。",
+      "params": {
+        "variant": "reverse"
+      },
+      "expect": {
+        "uniqueWaits": 2,
+        "stateRegressions": 0,
+        "implicitActions": 0
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-delayed",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "延迟旧事件",
+      "action": "同轮两次等待。延迟旧事件后重新获取权威状态。",
+      "check": "两次等待分别去重，终态不倒退，不触发隐式动作。",
+      "params": {
+        "variant": "delayed"
+      },
+      "expect": {
+        "uniqueWaits": 2,
+        "stateRegressions": 0,
+        "implicitActions": 0
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-restart",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "消费端重启",
+      "action": "同轮两次等待。消费端重启后重新获取权威状态。",
+      "check": "两次等待分别去重，终态不倒退，不触发隐式动作。",
+      "params": {
+        "variant": "restart"
+      },
+      "expect": {
+        "uniqueWaits": 2,
+        "stateRegressions": 0,
+        "implicitActions": 0
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-later",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "轮次先结束",
+      "action": "结束轮次后才完成作业。分别读取两种状态。",
+      "check": "轮次结束时作业仍运行，后续可独立完成。",
+      "params": {
+        "variant": "later"
+      },
+      "expect": {
+        "turnAtFirst": "completed",
+        "jobAtFirst": "running",
+        "jobAtEnd": "completed"
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-off",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "通知关闭",
+      "action": "关闭外部通知，完成作业后用授权查询取回结果。",
+      "check": "不发外部事件，查询仍能得到最终状态。",
+      "params": {
+        "variant": "off"
+      },
+      "expect": {
+        "externalEvents": 0,
+        "queryState": "completed"
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "system"
+    },
+    {
+      "id": "T17-collision",
+      "group": "T17",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "跨项目同序号",
+      "action": "两项目使用相同局部序号和不同事件 ID。交错投递、重复，再断开重连。",
+      "check": "两个事件各生效一次。局部序号不跨项目去重，订阅不泄露。",
+      "params": {
+        "variant": "collision"
+      },
+      "expect": {
+        "appliedX": 1,
+        "appliedY": 1,
+        "foreignDeliveries": 0
+      },
+      "phases": ["subscribe", "reorderOrDrop", "reconcile"],
+      "suite": "smoke"
+    },
+    {
+      "id": "U01-approve",
+      "group": "U01",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "答复待审请求",
+      "action": "Y 保持前台并有草稿，在任务中心对 X 答复待审请求。",
+      "check": "状态归属和动作范围一致。Y 的任务、选区、草稿及焦点不受影响。",
+      "params": {
+        "variant": "approve"
+      },
+      "expect": {
+        "Xaction": "approve",
+        "Ychanges": 0,
+        "draftPreserved": true,
+        "forcedFocus": 0
+      },
+      "phases": ["showY", "inspectAndActOnX", "compareBoth"],
+      "suite": "system"
+    },
+    {
+      "id": "U01-list",
+      "group": "U01",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "只查看两个项目",
+      "action": "Y 保持前台并有草稿。任务中心只查看两项目，禁止自动执行动作。",
+      "check": "状态归属和动作范围一致。Y 的任务、选区、草稿及焦点不受影响。",
+      "params": {
+        "variant": "list"
+      },
+      "expect": {
+        "Xaction": "none",
+        "Ychanges": 0,
+        "draftPreserved": true,
+        "forcedFocus": 0
+      },
+      "phases": ["showY", "inspectAndActOnX", "compareBoth"],
+      "suite": "system"
+    },
+    {
+      "id": "U01-stop",
+      "group": "U01",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "只停止轮次",
+      "action": "Y 保持前台并有草稿，在任务中心对 X 只停止轮次。",
+      "check": "状态归属和动作范围一致。Y 的任务、选区、草稿及焦点不受影响。",
+      "params": {
+        "variant": "stop"
+      },
+      "expect": {
+        "Xaction": "stop",
+        "Ychanges": 0,
+        "draftPreserved": true,
+        "forcedFocus": 0
+      },
+      "phases": ["showY", "inspectAndActOnX", "compareBoth"],
+      "suite": "system"
+    },
+    {
+      "id": "U01-cancel",
+      "group": "U01",
+      "area": "事件与状态",
+      "stage": "PR7",
+      "layer": "桌面",
+      "title": "仅取消作业",
+      "action": "Y 保持前台并有草稿，在任务中心对 X 仅取消作业。",
+      "check": "状态归属和动作范围一致。Y 的任务、选区、草稿及焦点不受影响。",
+      "params": {
+        "variant": "cancel"
+      },
+      "expect": {
+        "Xaction": "cancel",
+        "Ychanges": 0,
+        "draftPreserved": true,
+        "forcedFocus": 0
+      },
+      "phases": ["showY", "inspectAndActOnX", "compareBoth"],
+      "suite": "system"
+    }
+  ]
+}

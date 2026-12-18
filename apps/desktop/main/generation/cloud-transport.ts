@@ -29,9 +29,13 @@ export interface CloudOutput {
   downloadError?: string;
 }
 export interface CloudStatus {
-  status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED';
+  status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 }
 export interface CloudSubmitOptions {
+  /** Called after preparing the actual request. No await is allowed between
+   * the synchronous final check and the network send. */
+  authorize?: () => Promise<void>;
+  beforeSend?: () => void;
   /** Stable per-task intent key sent as Idempotency-Key so the gateway deduplicates retries. */
   idempotencyKey?: string;
   /** True when prepare() already staged reference media for this payload. */
@@ -39,8 +43,14 @@ export interface CloudSubmitOptions {
 }
 export interface CloudResultOptions {
   onlyRole?: 'last-frame';
+  /** Verify any previously persisted primary before fetching its body again. */
+  savedPrimary?: (index: number) => Promise<Pick<CloudOutput, 'url' | 'extension'> | undefined>;
 }
 export interface CloudTransport {
+  /** Only implement when supported by the provider. Never probe by resubmitting. */
+  lookup?(idempotencyKey: string, signal?: AbortSignal): Promise<CloudHandle | null>;
+  /** This requests cancellation. Only a subsequent original-order status is authoritative. */
+  cancel?(handle: CloudHandle, signal?: AbortSignal): Promise<unknown>;
   /** Optional pre-submit media upload stage; runs before final validation and paid submission. */
   prepare?(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>>;
   submit(

@@ -203,9 +203,11 @@ function ApprovalRecord({ part }: { part: ApprovalPart }) {
       data-state={part.state}
       title={heading}
     >
-      {part.feedback
-        ? t('agentApproval.record.adjusted', { heading, feedback: part.feedback })
-        : t(`agentApproval.record.${part.state}`, { heading })}
+      {part.cancellationReason === 'access_changed'
+        ? t('agentApproval.record.accessChanged', { heading })
+        : part.feedback
+          ? t('agentApproval.record.adjusted', { heading, feedback: part.feedback })
+          : t(`agentApproval.record.${part.state}`, { heading })}
       {part.decidedBy &&
         t('agentApproval.record.decidedBy', { client: part.decidedBy.clientName ?? part.decidedBy.clientId })}
     </div>

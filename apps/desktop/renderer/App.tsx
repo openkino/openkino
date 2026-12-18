@@ -553,8 +553,13 @@ export function App() {
       setViewport(p.viewport);
       setSubjectPicker(undefined);
       setLocatedNode(undefined);
+      // Editor IDs and pending actions belong to the old project. A
+      // leftover openEdit would also suspend the new project's canvas.
+      updateAgentView({ type: 'projectChanged' });
+      setEditIntent(undefined);
       setEdit(undefined);
       setVideoEditId(undefined);
+      setAudioEditId(undefined);
       setPreviewId(undefined);
       setDocumentNodeId(undefined);
     }
@@ -835,6 +840,7 @@ export function App() {
     else void switchProject(() => window.studio.selectProject(id));
   };
   const closeTab = async (id: string) => {
+    if (window.studio.confirmProjectClose && !(await window.studio.confirmProjectClose(id))) return;
     if (id === project?.id && !homeOpen && !(await openHome())) return;
     setOpenTabs(tabs => tabs.filter(tab => tab !== id));
   };
@@ -2707,6 +2713,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         <AgentPanel
           key={project.id}
           focusRequest={agentFocusRequest}
+          warmWhileHidden={homeOpen || agentOpen}
           visible={!homeOpen && agentOpen && !canvasPicking.active && !historyExpanded}
           entryRequest={agentEntry?.projectId === project.id ? agentEntry : undefined}
           creationRequest={agentCreationRequest?.projectId === project.id ? agentCreationRequest : undefined}

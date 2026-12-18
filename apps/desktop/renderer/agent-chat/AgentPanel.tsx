@@ -64,6 +64,7 @@ export function AgentPanel({
   settings,
   selection,
   visible = true,
+  warmWhileHidden = false,
   entryRequest,
   homeModel,
   creationRequest,
@@ -79,6 +80,7 @@ export function AgentPanel({
   settings?: ProviderSettings;
   selection: string[];
   visible?: boolean;
+  warmWhileHidden?: boolean;
   entryRequest?: AgentEntryRequest;
   creationRequest?: AgentCreationRequest;
   /** Set while a home task creates its project, which can mount this panel before its entry arrives. */
@@ -92,6 +94,12 @@ export function AgentPanel({
   /** The shown chat's turn state, for the Agent presence outside this panel (editor halo, canvas cursor). */
   onRunningChange?: (running: boolean) => void;
 }) {
+  // A project opened with a collapsed panel needs no chat adapter. Once
+  // mounted, keep its subscription and queue through hide/show as before.
+  const [opened, setOpened] = useState(visible || warmWhileHidden);
+  useEffect(() => {
+    if (visible || warmWhileHidden) setOpened(true);
+  }, [visible, warmWhileHidden]);
   const [chat, setChat] = useState<AgentChatState>();
   const [chats, setChats] = useState<AgentChatState[]>([]);
   const [loadError, setLoadError] = useState<string>();
@@ -205,7 +213,7 @@ export function AgentPanel({
     <div className='agent-panel' style={visible ? undefined : { display: 'none' }}>
       <AgentPanelResizer />
       {/* A switch keeps the chat and its history but changes the agent behind it: a fresh mount drops the old agent's modes and settings. */}
-      {chat && (
+      {chat && opened && (
         <ConnectedAgentChat
           key={`${chat.sessionId}:${chat.source}:${chat.model}`}
           initialState={chat}

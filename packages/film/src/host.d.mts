@@ -16,6 +16,8 @@ export declare function vulkanFirst(renderer?: (browser: Browser) => Promise<str
 export declare function presentsVideo(browser: Browser): Promise<boolean>;
 /** Close every browser launch() opened that is still open: what waits on one fails at once instead of never answering. */
 export declare function closeBrowsers(): Promise<void>;
+/** Prevent further launches in a dedicated Studio process that is exiting. */
+export declare function stopLaunching(): Promise<void>;
 /** With `offline`: the origins still open to a page, and optionally who answers them (a cache). */
 export interface PageNetwork { allow?: readonly string[]; fetch?(url: string, headers: Record<string, string>): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> }
 export declare class FrameError extends Error {}

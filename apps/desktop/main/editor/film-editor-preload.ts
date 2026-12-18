@@ -14,7 +14,24 @@ ipcRenderer.on('film:agent-activity', (_event, activity: AgentActivity) => {
 });
 ipcRenderer.on('languagechange', () => window.dispatchEvent(new Event('languagechange')));
 
+// Publish only liveness, never the user's draft contents. A drag or an
+// unblurred form field can precede Studio's first optimistic edit.
+const drafts = new Set<string>();
+
+function drafting(source: string, active: boolean) {
+  const before = drafts.size;
+  if (active) drafts.add(source);
+  else drafts.delete(source);
+  if (Boolean(before) !== Boolean(drafts.size)) ipcRenderer.sendSync('film:draft', Boolean(drafts.size));
+}
+
+window.addEventListener('input', () => drafting('input', true), true);
+window.addEventListener('focusout', () => drafting('input', false), true);
+window.addEventListener('pointerdown', () => drafting('pointer', true), true);
+for (const event of ['pointerup', 'pointercancel'])
+  window.addEventListener(event, () => drafting('pointer', false), true);
 contextBridge.exposeInMainWorld('openfilmHost', {
+  onEditing: (pending: boolean) => drafting('timeline', pending),
   version: 1,
   name: 'OpenKino',
   language: 'en',

@@ -1,3 +1,5 @@
+import type { Project, CanvasNode } from '../../../../packages/shared/ipc/types';
+import { canvasNodeSnapshot } from '../../../../packages/shared/domain/canvas-node-snapshot';
 import type { CanvasEditPreparation } from '../../../../packages/shared/domain/canvas-edit-preparation';
 
 type Flush = () => Promise<boolean>;
@@ -231,6 +233,16 @@ export class TextDraft {
     this.emit();
   }
 
+  /** Recovery reads can finish after a keystroke or another window's save. */
+  restore(base: string, value: string): void {
+    if (this.dirty || this.pending || this.editVersion || this.remote === value) return;
+    this.base = base;
+    this.value = value;
+    this.dirty = value !== base;
+    this.conflict = this.dirty && base !== this.remote;
+    this.emit();
+  }
+
   markConflict(): void {
     this.conflict = true;
     this.emit();
@@ -351,4 +363,14 @@ export function releaseProjectTextDraft(projectId: string, key: string, state: T
   entries.delete(key);
   if (!entries.size) states.delete(projectId);
   changed();
+}
+
+// Keep revision for older desktop hosts. Current hosts can admit an unrelated
+// document edit that arrived between the renderer's read and the queued CAS.
+export async function draftTarget(project: Project, node: CanvasNode) {
+  if (!globalThis.crypto?.subtle) return { projectId: project.id, revision: project.revision };
+  const bytes = new TextEncoder().encode(JSON.stringify(canvasNodeSnapshot(project, node)));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const version = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+  return { projectId: project.id, revision: project.revision, nodeVersion: { nodeId: node.id, version } };
 }

@@ -470,7 +470,7 @@ export class OpenkinoMediaClient implements CloudTransport {
     url: string,
     body?: Record<string, unknown>,
     signal?: AbortSignal,
-    options: { idempotencyKey?: string } = {},
+    options: CloudSubmitOptions = {},
   ): Promise<{ parsed: Record<string, unknown>; requestIdHeader: string | null }> {
     const fetchImpl = await this.resolveFetch();
     const activeSignal = signal
@@ -480,6 +480,8 @@ export class OpenkinoMediaClient implements CloudTransport {
     if (body && options.idempotencyKey?.trim()) {
       headers['Idempotency-Key'] = options.idempotencyKey.trim().slice(0, 256);
     }
+    if (options.authorize) await options.authorize();
+    options.beforeSend?.();
     const response = await openkinoFetch({
       url,
       sessionToken: this.sessionToken,
@@ -507,7 +509,7 @@ export class OpenkinoMediaClient implements CloudTransport {
             (raw.trim().slice(0, 240) || `HTTP ${response.status}`));
       const isDefiniteClientError =
         response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
-      const retryable = Boolean(body) && !isDefiniteClientError && (response.status >= 500 || response.status === 408);
+      const retryable = Boolean(body) && !isDefiniteClientError;
       const errCode = typeof errObj === 'object' && errObj ? (errObj as { code?: unknown }).code : undefined;
       const contentRejected =
         Boolean(body) &&
@@ -786,7 +788,7 @@ export class OpenkinoMediaClient implements CloudTransport {
       `${this.baseUrl}${request.path}`,
       body,
       signal,
-      { idempotencyKey: options?.idempotencyKey },
+      options,
     );
     const realTaskId = extractResponseTaskId(response, requestIdHeader);
     const directSources = extractMediaSources(response, request.kind);
@@ -862,7 +864,8 @@ export class OpenkinoMediaClient implements CloudTransport {
     if (state === 'in_progress' || state === 'processing' || state === 'running') {
       return { status: 'IN_PROGRESS' as const };
     }
-    if (state === 'failed' || state === 'error' || state === 'cancelled' || state === 'canceled') {
+    if (state === 'cancelled' || state === 'canceled') return { status: 'CANCELLED' as const };
+    if (state === 'failed' || state === 'error') {
       const errObj = response.error as { message?: string; code?: unknown; type?: unknown } | string | undefined;
       const msg =
         typeof errObj === 'string'
@@ -965,8 +968,13 @@ export class OpenkinoMediaClient implements CloudTransport {
         throw new CloudError('OpenKino result is unavailable; will not resubmit.', 'PROTOCOL');
       }
       const outputs: CloudOutput[] = [];
-      for (const source of resolved.sources) {
-        outputs.push(await this.fetchUnauthenticatedMedia(source, resolved.kind, signal));
+      for (const [index, source] of resolved.sources.entries()) {
+        const saved = await options?.savedPrimary?.(index);
+        outputs.push(
+          saved
+            ? { ...saved, kind: resolved.kind, label: source.label }
+            : await this.fetchUnauthenticatedMedia(source, resolved.kind, signal),
+        );
       }
       if (resolved.kind === 'video' && resolved.lastFrameUrl) {
         try {

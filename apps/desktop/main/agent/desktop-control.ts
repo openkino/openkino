@@ -58,6 +58,17 @@ const namedTarget = target.extend({
     .describe('Human-readable Agent/client name, e.g. Claude Code · storyboard. Self-reported, not verified identity.'),
   clientVersion: z.string().trim().min(1).max(80).optional(),
 });
+const targetInput = namedTarget.extend({
+  navigation: z
+    .enum(['none', 'show', 'focus'])
+    .optional()
+    .describe('Default none. Only show or focus when explicitly requested.'),
+  bindingId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe('Reuse an existing binding to query its saved project summary without reopening a window. Read only.'),
+});
 const binding = z.object({ bindingId: z.string().uuid() }).strict();
 const openViewInput = binding;
 const agentChat = binding.extend({ chatId: z.string().uuid() }).strict();
@@ -102,6 +113,11 @@ const agentChatInputs = {
   agent_chat_respond_approval: agentChat
     .extend({
       approvalId: z.string().min(1).max(200).describe('id from agent_chat_pending_approvals'),
+      turnId: z
+        .string()
+        .uuid()
+        .optional()
+        .describe('Original turn ID. Required to answer a pending card on a dormant edit connection.'),
       approved: z.boolean().describe('true approves the card, false refuses it'),
       feedback: z
         .string()
@@ -212,8 +228,8 @@ export function desktopControlTools(flags: {
     {
       name: 'target_project',
       description:
-        'Target a project, automatically opening a window if needed outside headless mode, read its summary, and return a binding for subsequent calls.',
-      inputSchema: schema(namedTarget),
+        'Bind a matching open project without navigation. Pass an existing bindingId to inspect its project summary in the background. Only explicit navigation=show (no focus) or focus can open a project, after authorization.',
+      inputSchema: schema(targetInput),
     },
     {
       name: 'create_project',
@@ -287,7 +303,14 @@ export function createDesktopControl(options: {
   createProject?(name: string): Promise<unknown>;
   desktopLanguage?(input: unknown): Promise<DesktopLanguage>;
   confirm?(confirmationId: string): unknown;
-  openProject?(projectId: string): Promise<number>;
+  authorizeNavigation?(target: z.infer<typeof namedTarget>, signal?: AbortSignal): Promise<void>;
+  openProject?(
+    projectId: string,
+    navigation: 'show' | 'focus',
+    windowId?: number,
+    signal?: AbortSignal,
+  ): Promise<number>;
+  backgroundProgress?(info: ExternalAgentBinding, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown>;
   /** Read-only and editable URLs for the client's local browser. */
   openView?(
     binding: ExternalAgentBinding,
@@ -299,15 +322,23 @@ export function createDesktopControl(options: {
   /** The built-in Agent's chats, for outside Agents only: the built-in Agent itself never gets these tools. */
   agentChats?: ReturnType<typeof createAgentChatService>['external'];
   headless?: boolean;
+  captureWrites?(): { check(): void; run<T>(projectId: string, action: () => T): T };
   /** The built-in Agent: one fixed project, bound on first use, so tools take no bindingId and there is no target_project step. */
-  implicit?: { projectId: string; clientId: string; navigationToken(): symbol | undefined };
+  implicit?: {
+    projectId: string;
+    clientId: string;
+    access?(): 'read' | 'edit';
+    projectGuard?(): void;
+    navigationToken(): symbol | undefined;
+  };
   connect(
     destination: z.infer<typeof namedTarget> & { windowId: number },
     signal?: AbortSignal,
+    navigationApproved?: boolean,
   ): Promise<ControlBinding>;
   changed?(): void;
   activity?(event: ExternalAgentActivityEvent): void;
-  /** The user or the Agent ended this binding for good (not a window close). */
+  /** The binding or its previous access was released, evicted or revoked. */
   released?(binding: ExternalAgentBinding): void;
 }): LocalMcpService & {
   snapshot(): { bindings: ExternalAgentBinding[]; lastRequestAt?: string };
@@ -363,6 +394,24 @@ export function createDesktopControl(options: {
   // next call resumes it on any window showing that project. Legacy shared
   // bindings (no clientId) keep the old revoke-on-change behaviour.
   const dormant = new Map<string, ExternalAgentBinding>();
+  // Neither reopening a project nor re-enabling writes renews an old binding.
+  const writeScopes = new WeakMap<ExternalAgentBinding, ReturnType<NonNullable<typeof options.captureWrites>>>();
+  // Release and downgrade terminate reads already waiting on disk, a task
+  // event or a chat. Never return a payload under a replacement binding.
+  const observers = new Map<string, AbortController>();
+  const observe = (id: string, request?: AbortSignal) => {
+    const lifetime = observers.get(id) ?? new AbortController();
+    observers.set(id, lifetime);
+    return request ? AbortSignal.any([request, lifetime.signal]) : lifetime.signal;
+  };
+  const stopObserving = (id: string) => {
+    observers.get(id)?.abort(new ToolRecoveryError('BINDING_REVOKED', 'The original binding has changed.'));
+    observers.delete(id);
+  };
+  const forgetDormant = (id: string) => {
+    dormant.delete(id);
+    stopObserving(id);
+  };
   const resuming = new Map<string, Promise<ControlBinding>>();
   const remember = (id: string, reason: string) => {
     revoked.delete(id);
@@ -377,7 +426,7 @@ export function createDesktopControl(options: {
     bindings.get(id)?.dispose();
     bindings.delete(id);
     metadata.delete(id);
-    dormant.delete(id);
+    forgetDormant(id);
     if (release && info) options.released?.(info);
     options.changed?.();
   };
@@ -399,21 +448,57 @@ export function createDesktopControl(options: {
         entry.dispose();
         bindings.delete(id);
         metadata.delete(id);
-        dormant.delete(id);
+        forgetDormant(id);
         dormant.set(id, info);
         if (dormant.size > 200) {
           const oldest = dormant.keys().next().value!;
-          dormant.delete(oldest);
+          options.released?.(dormant.get(oldest)!);
+          forgetDormant(oldest);
           remember(oldest, '长时间未恢复，已清理');
         }
         options.changed?.();
       }
   };
-  const bindTarget = async (args: z.infer<typeof namedTarget>, signal?: AbortSignal) => {
+  const notOpen = () =>
+    new ToolRecoveryError(
+      'PROJECT_NOT_OPEN',
+      'No matching project window. Reuse an authorized bindingId for background status. Only request navigation="show" or "focus" if the user asked to open the project.',
+    );
+  const matches = (windowId: number, projectId: string) =>
+    options.windows().some(w => w.windowId === windowId && w.projectId === projectId);
+  const bindTarget = async (
+    args: z.infer<typeof namedTarget>,
+    signal?: AbortSignal,
+    navigation: 'none' | 'show' | 'focus' = 'none',
+  ) => {
+    signal?.throwIfAborted();
+    const scope = options.captureWrites?.();
+    // A supplied window is a constraint, never a hint or a fallback destination.
+    if (args.windowId !== undefined && !matches(args.windowId, args.projectId)) throw notOpen();
     if (!args.windowId) args.windowId = options.windows().find(window => window.projectId === args.projectId)?.windowId;
-    if (!args.windowId && !options.headless) {
+    if (navigation === 'none' && !args.windowId && !options.headless) {
       if (options.implicit) throw new ToolRecoveryError('BINDING_REVOKED', '当前桌面未打开此项目，本次未执行');
-      args.windowId = await options.openProject!(args.projectId);
+      throw notOpen();
+    }
+    if (navigation !== 'none') {
+      if (options.implicit || options.headless || !options.openProject || !options.authorizeNavigation) throw notOpen();
+      if (
+        bindings.size + pending.size >= 64 &&
+        ![...metadata.values()].some(
+          info =>
+            info.projectId === args.projectId &&
+            info.windowId === args.windowId &&
+            info.clientId === args.clientId &&
+            info.access === args.access,
+        )
+      )
+        throw new Error('连接过多，请先 desktop_release');
+      await options.authorizeNavigation(args, signal);
+      signal?.throwIfAborted();
+      if (closed || (args.windowId && !matches(args.windowId, args.projectId))) throw notOpen();
+      const opened = await options.openProject(args.projectId, navigation, args.windowId, signal);
+      if ((args.windowId && args.windowId !== opened) || !matches(opened, args.projectId)) throw notOpen();
+      args.windowId = opened;
     }
     const targetArgs = { ...args, windowId: args.windowId ?? 0 };
     for (const [bindingId, info] of metadata) {
@@ -440,7 +525,11 @@ export function createDesktopControl(options: {
     if (bindings.size + pending.size >= 64) throw new Error('连接过多，请先 desktop_release');
     const controller = new AbortController();
     const connecting = (async () => {
-      const entry = await options.connect(targetArgs, controller.signal);
+      const entry = await options.connect(targetArgs, controller.signal, navigation !== 'none');
+      if (closed || controller.signal.aborted || !entry.valid()) {
+        entry.dispose();
+        throw new ToolRecoveryError('BINDING_REVOKED', '窗口、项目或连接请求已变化，请重新连接');
+      }
       // The Agent picked a window itself; its dormant bindings for this project are superseded.
       if (targetArgs.clientId)
         for (const [id, info] of dormant)
@@ -449,13 +538,9 @@ export function createDesktopControl(options: {
             info.projectId === targetArgs.projectId &&
             info.access === targetArgs.access
           ) {
-            dormant.delete(id);
+            forgetDormant(id);
             remember(id, '同一 Agent 已重新连接此项目');
           }
-      if (closed || controller.signal.aborted || !entry.valid()) {
-        entry.dispose();
-        throw new ToolRecoveryError('BINDING_REVOKED', '窗口、项目或连接请求已变化，请重新连接');
-      }
       const bindingId = randomUUID();
       bindings.set(bindingId, entry);
       metadata.set(bindingId, {
@@ -466,6 +551,7 @@ export function createDesktopControl(options: {
             ?.name ?? targetArgs.projectId,
         connectedAt: new Date().toISOString(),
       });
+      if (scope) writeScopes.set(metadata.get(bindingId)!, scope);
       options.changed?.();
       return { bindingId, ...targetArgs, instructions };
     })();
@@ -489,21 +575,26 @@ export function createDesktopControl(options: {
           'PROJECT_NOT_OPEN',
           `项目「${info.projectName}」当前没有打开的窗口，本次未执行。请用户在 OpenKino 中打开该项目后重试。`,
         );
-      const next = await options.connect({
-        windowId: window.windowId,
-        projectId: info.projectId,
-        access: info.access,
-        clientId: info.clientId,
-        clientName: info.clientName,
-        clientVersion: info.clientVersion,
-      });
+      const next = await options.connect(
+        {
+          windowId: window.windowId,
+          projectId: info.projectId,
+          access: info.access,
+          clientId: info.clientId,
+          clientName: info.clientName,
+          clientVersion: info.clientVersion,
+        },
+        observe(id),
+      );
       if (closed || dormant.get(id) !== info || !next.valid()) {
         next.dispose();
         throw new ToolRecoveryError('BINDING_REVOKED', '恢复连接期间窗口或连接又发生了变化，本次未执行');
       }
-      dormant.delete(id);
+      forgetDormant(id);
       bindings.set(id, next);
       metadata.set(id, { ...info, windowId: window.windowId, projectName: window.name });
+      const scope = writeScopes.get(info);
+      if (scope) writeScopes.set(metadata.get(id)!, scope);
       options.changed?.();
       return next;
     })();
@@ -533,7 +624,9 @@ export function createDesktopControl(options: {
       prune();
       return {
         bindings: [...metadata.values(), ...dormant.values()].map(value => {
-          const window = options.windows().find(window => window.windowId === value.windowId);
+          const window = options
+            .windows()
+            .find(window => window.windowId === value.windowId && window.projectId === value.projectId);
           return {
             ...value,
             projectName: window?.name ?? value.projectName,
@@ -558,11 +651,24 @@ export function createDesktopControl(options: {
       binding.parse({ bindingId: id });
       const access = z.enum(['read', 'edit']).parse(requestedAccess);
       prune();
+      const sleeping = dormant.get(id);
+      if (!closed && sleeping && access === 'read') {
+        if (sleeping.access === access) return;
+        // A downgrade needs no window. Replace the binding identity so a
+        // pending decision or resume cannot reuse the former edit grant.
+        dormant.set(id, { ...sleeping, access });
+        stopObserving(id);
+        options.released?.(sleeping);
+        options.revokeView?.(id);
+        options.changed?.();
+        return;
+      }
       const previous = bindings.get(id),
         info = metadata.get(id);
       if (!previous || !info || closed) throw new Error('连接已失效，请刷新连接状态');
       if (changing.has(id)) throw new Error('正在修改此连接权限');
       if (info.access === access) return;
+      const scope = options.captureWrites?.();
       changing.add(id);
       const controller = new AbortController();
       changingControllers.set(id, controller);
@@ -582,10 +688,13 @@ export function createDesktopControl(options: {
           next.dispose();
           throw new Error('连接已变化，请刷新连接状态');
         }
+        stopObserving(id);
         previous.dispose();
+        if (access === 'read') options.released?.(info);
         options.revokeView?.(id);
         bindings.set(id, next);
         metadata.set(id, { ...info, access });
+        if (scope) writeScopes.set(metadata.get(id)!, scope);
         options.changed?.();
       } finally {
         changing.delete(id);
@@ -603,12 +712,17 @@ export function createDesktopControl(options: {
           throw notCommitted(new Error(`未知工具 ${name}，请改用 tools/list 返回的工具`));
         if (options.implicit) {
           if (name === 'canvas_platform') scopedPlatform.parse(input);
-          if (!turnToken || options.implicit.navigationToken() !== turnToken)
+          if (options.implicit.projectGuard) options.implicit.projectGuard();
+          else if (!turnToken || options.implicit.navigationToken() !== turnToken)
             throw new ToolRecoveryError('BINDING_REVOKED', '画布已切换，请在当前项目发起新一轮');
           let bindingId = implicitBindingId;
           if (!bindingId) {
             const bound = await bindTarget(
-              { projectId: options.implicit.projectId, clientId: options.implicit.clientId, access: 'edit' },
+              {
+                projectId: options.implicit.projectId,
+                clientId: options.implicit.clientId,
+                access: options.implicit.access?.() ?? 'edit',
+              },
               signal,
             );
             implicitBindingId = bound.bindingId;
@@ -624,6 +738,7 @@ export function createDesktopControl(options: {
               ? options.projects()
               : options.windows().map(window => ({ id: window.projectId, name: window.name })),
             windows: options.windows(),
+            capabilities: { targetProjectNavigation: true, backgroundBindingQueries: true },
           });
         }
         if (name === 'get_active_project') {
@@ -646,8 +761,33 @@ export function createDesktopControl(options: {
           return json(options.confirm!(args.confirmationId));
         }
         if (name === 'target_project') {
-          const args = namedTarget.parse(input);
-          const result = await bindTarget(args, signal);
+          const { navigation, bindingId, ...args } = targetInput.parse(input);
+          if (bindingId) {
+            signal?.throwIfAborted();
+            const info = metadata.get(bindingId) ?? dormant.get(bindingId);
+            if (
+              !info ||
+              args.projectId !== info.projectId ||
+              (args.clientId && args.clientId !== info.clientId) ||
+              args.access !== 'read' ||
+              (navigation && navigation !== 'none') ||
+              (args.windowId && (args.windowId !== info.windowId || !matches(args.windowId, args.projectId)))
+            )
+              throw new ToolRecoveryError(
+                'BINDING_REVOKED',
+                'This query requires the original project binding and no navigation.',
+              );
+            return json({
+              projectId: info.projectId,
+              bindingId,
+              access: 'read',
+              background: dormant.has(bindingId),
+              snapshot: options.projectSnapshot?.(info.projectId),
+            });
+          }
+          const result = await bindTarget(args, signal, navigation);
+          if (!bindings.get(result.bindingId)?.valid())
+            throw new ToolRecoveryError('BINDING_REVOKED', 'The project changed while connecting.');
           return json({ ...result, snapshot: options.projectSnapshot?.(result.projectId) });
         }
         const { bindingId, ...args } = input;
@@ -656,6 +796,85 @@ export function createDesktopControl(options: {
         if (sleeping && name === 'desktop_release') {
           revoke(id, undefined, true);
           return json({ disconnected: true });
+        }
+        const answerApproval = async (info: ExternalAgentBinding) => {
+          const { chatId, approvalId, turnId, approved, feedback } =
+            agentChatInputs.agent_chat_respond_approval.parse(input);
+          if (!info.clientId) throw notCommitted(new Error('Responding to a card requires a stable clientId.'));
+          if (sleeping && !turnId) throw notOpen();
+          const validate = () => {
+            writeScopes.get(info)?.check();
+            const active = metadata.get(id);
+            if (
+              closed ||
+              info.access !== 'edit' ||
+              !((active === info && bindings.get(id)?.valid()) || dormant.get(id) === info)
+            )
+              throw new ToolRecoveryError('BINDING_REVOKED', 'Approval authority changed.');
+          };
+          validate();
+          return json(
+            await options.agentChats!.respondApproval(
+              info.projectId,
+              chatId,
+              { approvalId, turnId, approved, feedback },
+              { clientId: info.clientId, ...(info.clientName ? { clientName: info.clientName } : {}) },
+              validate,
+            ),
+          );
+        };
+        if (sleeping && name === 'agent_chat_respond_approval' && sleeping.access === 'edit')
+          return await answerApproval(sleeping);
+        const observing =
+          ['agent_chat_list', 'agent_chat_wait', 'agent_chat_pending_approvals'].includes(name) ||
+          (name === 'track_progress' && args.action !== 'cancel' && args.action !== 'recover');
+        if (sleeping && (observing || !options.windows().some(w => w.projectId === sleeping.projectId))) {
+          // Never resume an editor, create a grant, or send a request through a
+          // different window just to observe a dormant connection.
+          const { projectId } = sleeping;
+          signal = observe(id, signal);
+          signal.throwIfAborted();
+          const checked = (value: unknown) => {
+            signal?.throwIfAborted();
+            if (closed || dormant.get(id) !== sleeping)
+              throw new ToolRecoveryError('BINDING_REVOKED', 'The original binding has changed.');
+            return json(value);
+          };
+          if (name === 'agent_chat_list') {
+            binding.parse(input);
+            const chats = await options.agentChats!.list(projectId);
+            return checked({ projectId, chats: chats.map(({ chatId, running }) => ({ chatId, running })) });
+          }
+          if (name === 'agent_chat_wait') {
+            const wait = agentChatInputs.agent_chat_wait.parse(input);
+            const { chatId, turnId, status } = await options.agentChats!.wait(
+              projectId,
+              wait.chatId,
+              wait.timeoutSeconds * 1000,
+              signal,
+              true,
+            );
+            return checked({ projectId, chatId, turnId, status });
+          }
+          if (name === 'agent_chat_pending_approvals') {
+            const { chatId } = agentChatInputs.agent_chat_pending_approvals.parse(input);
+            const { cards, turnId } = await options.agentChats!.pendingApprovals(projectId, chatId);
+            return checked({
+              projectId,
+              chatId,
+              ...(sleeping.access === 'edit' && turnId ? { turnId } : {}),
+              cards: cards.map(({ id, kind, paid, credits, approvable }) => ({
+                id,
+                kind,
+                paid,
+                credits,
+                approvable: sleeping.access === 'edit' && approvable,
+              })),
+            });
+          }
+          if (name === 'track_progress' && options.backgroundProgress)
+            return checked(await options.backgroundProgress(sleeping, args, signal));
+          throw notOpen();
         }
         const entry = bindings.get(id) ?? (sleeping ? await resume(id, sleeping) : undefined);
         if (!entry) {
@@ -666,6 +885,15 @@ export function createDesktopControl(options: {
           );
         }
         const info = metadata.get(id);
+        if (observing || name === 'agent_chat_read') {
+          signal = observe(id, signal);
+          signal.throwIfAborted();
+        }
+        const checkRead = () => {
+          signal?.throwIfAborted();
+          if (bindings.get(id) !== entry || !entry.valid())
+            throw new ToolRecoveryError('BINDING_REVOKED', 'Connection changed while reading.');
+        };
         if (info) {
           // Push at most once a minute so idle/active state in the UI stays current.
           const stale = !info.lastRequestAt || Date.parse(lastRequestAt) - Date.parse(info.lastRequestAt) > 60_000;
@@ -686,7 +914,16 @@ export function createDesktopControl(options: {
         }
         if (name === 'desktop_open_view') {
           openViewInput.parse(input);
-          const valid = () => bindings.get(id) === entry && entry.valid();
+          const valid = () => {
+            if (info?.access === 'edit') {
+              try {
+                writeScopes.get(info)?.check();
+              } catch {
+                return false;
+              }
+            }
+            return bindings.get(id) === entry && entry.valid();
+          };
           if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '绑定已失效，请重新连接');
           return json({
             guidance: browserViewGuidance,
@@ -697,58 +934,58 @@ export function createDesktopControl(options: {
           if (!entry.valid()) throw new ToolRecoveryError('BINDING_REVOKED', '绑定已失效，请重新连接');
           const chatsApi = options.agentChats!,
             projectId = info!.projectId;
-          if (name === 'agent_chat_respond_approval' && info!.access !== 'edit')
-            throw notCommitted(
-              new Error(
-                '需要 edit 绑定才能答复审批卡；用 target_project access:"edit" 重新连接（需用户在 OpenKino 中同意）',
-              ),
-            );
-          if ((name === 'agent_chat_send' || name === 'agent_chat_cancel') && info!.access !== 'edit')
-            throw notCommitted(
-              new Error(
-                '需要 edit 绑定才能让内置 Agent 执行或停止；用 target_project access:"edit" 重新连接（需用户在 OpenKino 中同意）',
-              ),
+          if (
+            ['agent_chat_respond_approval', 'agent_chat_send', 'agent_chat_cancel'].includes(name) &&
+            info!.access !== 'edit'
+          )
+            throw new ToolRecoveryError(
+              'PERMISSION_DENIED',
+              '需要 edit 绑定才能答复审批卡、发起或停止内置 Agent；请先取得用户授权。',
             );
           if (name === 'agent_chat_list') {
             agentChatInputs.agent_chat_list.parse(input);
-            return json({ chats: await chatsApi.list(projectId), sources: chatsApi.sources() });
+            const chats = await chatsApi.list(projectId);
+            checkRead();
+            return json({ projectId, chats, sources: chatsApi.sources() });
           }
           if (name === 'agent_chat_send') {
             const { bindingId: _, ...send } = agentChatInputs.agent_chat_send.parse(input);
             return json(
-              await chatsApi.send(projectId, {
-                ...send,
-                ...(info!.clientName ? { clientName: info!.clientName } : {}),
-              }),
+              await chatsApi.send(
+                projectId,
+                {
+                  ...send,
+                  clientId: info!.clientId ?? id,
+                  ...(info!.clientName ? { clientName: info!.clientName } : {}),
+                },
+                () => {
+                  checkRead();
+                  writeScopes.get(info!)?.check();
+                },
+              ),
             );
           }
           if (name === 'agent_chat_wait') {
             const wait = agentChatInputs.agent_chat_wait.parse(input);
-            return json(await chatsApi.wait(projectId, wait.chatId, wait.timeoutSeconds * 1000, signal));
+            const result = await chatsApi.wait(projectId, wait.chatId, wait.timeoutSeconds * 1000, signal);
+            checkRead();
+            return json({ projectId, ...result });
           }
           if (name === 'agent_chat_read') {
             const read = agentChatInputs.agent_chat_read.parse(input);
-            return json(await chatsApi.read(projectId, read.chatId, read.before, read.limit));
+            const result = await chatsApi.read(projectId, read.chatId, read.before, read.limit);
+            checkRead();
+            return json(result);
           }
           if (name === 'agent_chat_pending_approvals') {
             const pending = agentChatInputs.agent_chat_pending_approvals.parse(input);
-            return json(await chatsApi.pendingApprovals(projectId, pending.chatId));
+            const result = await chatsApi.pendingApprovals(projectId, pending.chatId);
+            checkRead();
+            const cards =
+              info!.access === 'edit' ? result.cards : result.cards.map(card => ({ ...card, approvable: false }));
+            return json({ projectId, ...result, cards });
           }
-          if (name === 'agent_chat_respond_approval') {
-            const { chatId, approvalId, approved, feedback } = agentChatInputs.agent_chat_respond_approval.parse(input);
-            if (!info!.clientId)
-              throw notCommitted(
-                new Error('答复审批卡需要可记录的身份：target_project 时传入稳定的 clientId（UUID）后重试；未答复'),
-              );
-            return json(
-              await chatsApi.respondApproval(
-                projectId,
-                chatId,
-                { approvalId, approved, ...(feedback ? { feedback } : {}) },
-                { clientId: info!.clientId, ...(info!.clientName ? { clientName: info!.clientName } : {}) },
-              ),
-            );
-          }
+          if (name === 'agent_chat_respond_approval') return await answerApproval(info!);
           const cancel = agentChatInputs.agent_chat_cancel.parse(input);
           return json(await chatsApi.cancel(projectId, cancel.chatId));
         }
@@ -790,7 +1027,10 @@ export function createDesktopControl(options: {
           code: string | undefined;
         emit('start');
         try {
-          const result = await entry.run(() => callPublicCanvasTool(entry.bound, name, args, signal));
+          const invoke = () => callPublicCanvasTool(entry.bound, name, args, signal);
+          const scope = info && writeScopes.get(info);
+          const result = await entry.run(() => (scope ? scope.run(info.projectId, invoke) : invoke()));
+          if (observing || info?.access === 'read') checkRead();
           ok = !result.isError;
           if (!ok) {
             const text = result.content.find(content => content.type === 'text');
@@ -836,7 +1076,7 @@ export function createDesktopControl(options: {
       closed = true;
       for (const attempt of pending.values()) attempt.controller.abort();
       for (const controller of changingControllers.values()) controller.abort();
-      dormant.clear();
+      for (const id of dormant.keys()) forgetDormant(id);
       for (const id of bindings.keys()) revoke(id, '桌面控制已关闭');
     },
   };

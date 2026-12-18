@@ -232,6 +232,9 @@ describe('Built-in Agent single-desktop project isolation', () => {
         projects: () => store.list(),
         activeProject: () => ({ projectId: selection.currentId }),
         openProject,
+        authorizeNavigation: async ({ projectId, access, clientId: cid }) => {
+          if (access === 'edit' && !authorizedClients.has(`${cid}:${projectId}`)) throw new Error('需要用户授权编辑');
+        },
         windows: () => [
           {
             windowId: 1,
@@ -269,15 +272,31 @@ describe('Built-in Agent single-desktop project isolation', () => {
       expect(external.tools.some(t => t.name === 'list_projects')).toBe(true);
       expect(external.tools.some(t => t.name === 'target_project')).toBe(true);
 
-      // Unauthorized edit on Project B is rejected.
-      const denied = await external.call('target_project', { projectId: projectB.id, access: 'edit', clientId });
+      // Queries and declined edits must leave the current selection untouched.
+      for (const input of [{}, { navigation: 'none' }, { windowId: 1, navigation: 'focus' }, { access: 'edit' }]) {
+        const response = await external.call('target_project', { projectId: projectB.id, clientId, ...input });
+        expect.soft(response.isError).toBe(true);
+        expect.soft(openProject).not.toHaveBeenCalled();
+        expect.soft(selection.currentId).toBe(projectA.id);
+      }
+      const denied = await external.call('target_project', {
+        projectId: projectB.id,
+        access: 'edit',
+        clientId,
+        navigation: 'show',
+      });
       expect(denied.isError).toBe(true);
-      expect(openProject).toHaveBeenCalledTimes(1);
-      expect(selection.currentId).toBe(projectB.id);
+      expect(openProject).not.toHaveBeenCalled();
+      expect(selection.currentId).toBe(projectA.id);
 
       // After authorization is saved, external edit targeting Project B reuses the single window and succeeds.
       authorizedClients.add(`${clientId}:${projectB.id}`);
-      const allowed = await external.call('target_project', { projectId: projectB.id, access: 'edit', clientId });
+      const allowed = await external.call('target_project', {
+        projectId: projectB.id,
+        access: 'edit',
+        clientId,
+        navigation: 'show',
+      });
       expect(allowed.isError, JSON.stringify(allowed)).toBeFalsy();
       const bindingId = parseToolPayload(allowed).bindingId as string;
       const writeB = await external.call('canvas_create_node', {

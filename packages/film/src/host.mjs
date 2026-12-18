@@ -380,13 +380,31 @@ export function injectFirst(html, tag) {
  * environment. Each browser is held to a share of the machine's memory (browser-memory.mjs): a page whose drawing
  * takes more ends it.
  */
-export async function launch({ headed = false, channel = headed ? 'chromium' : null, args: extra = [], env } = {}) {
+export async function launch(options = {}) {
+  if (stopping) throw new Error('Studio is stopping');
+  const starting = launchBrowser(options);
+  launches.add(starting);
+  try { return await starting; }
+  finally { launches.delete(starting); }
+}
+
+/* Terminal operation for the dedicated Studio process only. A render worker
+   runs in its own process. Recovery through closeBrowsers() remains reusable. */
+let stopping = false;
+const launches = new Set();
+export async function stopLaunching() {
+  stopping = true;
+  await Promise.allSettled(launches);
+}
+
+async function launchBrowser({ headed = false, channel = headed ? 'chromium' : null, args: extra = [], env } = {}) {
   /* CanvasDrawElement: HTML-in-Canvas (drawElementImage, texElementImage2D), so a page can draw its own DOM into 2D or WebGL.
      No Skia Graphite: with it, a 2D canvas drawing hundreds of strokes each through `ctx.filter = 'blur(…)'` had the
      GPU process take 7 to 9 GB for one frame (two such browsers froze a 16 GB Mac); without it, 400 MB, as fast */
   const args = ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-skia-graphite', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars', '--enable-blink-features=CanvasDrawElement', ...extra];
   const open = async (/** @type {string[]} */ angle) => {
     /* a switch of no meaning to Chromium, so its process (and every one it starts) is found to be watched */
+    if (stopping) throw new Error('Studio is stopping');
     const marker = `--openfilm-browser=${randomUUID()}`;
     const browser = await chromium.launch({ ...(channel ? { channel } : {}), headless: !headed, args: [...args, ...angle, marker], ...(env ? { env } : {}) });
     guard(browser, marker);

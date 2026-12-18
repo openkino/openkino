@@ -78,6 +78,8 @@ export async function pageClipLook(root, id) {
   return null;
 }
 
+/** A native host can publish the checked text itself while Studio still owns the per-film queue.
+ * @typedef {(text: string) => Promise<void>} Publish */
 /** @type {Map<string, Promise<unknown>>} each project's reads and writes of film.html, one at a time */
 const queues = new Map();
 /** @template T @param {string} root @param {() => Promise<T>} job @returns {Promise<T>} */
@@ -137,7 +139,7 @@ async function settle(/** @type {string} */ root, stable = false, tries = 0) {
  * there are some; an `undo` is done with the edits it puts back. Null when nothing changed.
  * @template {{ value: FilmValue }} R
  * @param {string} root @param {(value: FilmValue, current: Awaited<ReturnType<typeof readProjectFilm>>) => R | null} change
- * @param {{ ops?: Op[], undo?: boolean }} [edit]
+ * @param {{ ops?: Op[], undo?: boolean, publish?: Publish }} [edit]
  * @returns {Promise<(R & { text: string, rev: string, current: Awaited<ReturnType<typeof readProjectFilm>> }) | null>}
  */
 export function changeProjectFilm(root, change, edit = {}) {
@@ -147,7 +149,8 @@ export function changeProjectFilm(root, change, edit = {}) {
       const made = change(/** @type {FilmValue} */ (structuredClone(current.value ?? EMPTY_FILM)), current);
       if (!made) return null;
       const text = filmHtml(made.value, current.text);
-      if (await replaceIfStill(join(root, FILM_FILE), current.text, text)) {
+      if (edit.publish) await edit.publish(text);
+      if (edit.publish || await replaceIfStill(join(root, FILM_FILE), current.text, text)) {
         const rev = revOf(text);
         remember(root, rev, text);
         filmWritten(root, current.value, made.value, rev, edit);
@@ -163,10 +166,11 @@ export function changeProjectFilm(root, change, edit = {}) {
  * operations by clip id. Returns the new text, revision, the value written and the checked edit. Throws EditError:
  * `conflict` when an operation names a clip that is gone, `invalid` when the result is not a film. `undo`: the edit
  * puts back an earlier one of the person's.
- * @param {string} root @param {string | null} base @param {Op[]} ops @param {{ undo?: boolean }} [o]
+ * @param {string} root @param {string | null} base @param {Op[]} ops @param {{ undo?: boolean, publish?: Publish }} [o]
  */
-export async function editProjectFilm(root, base, ops, { undo = false } = {}) {
+export async function editProjectFilm(root, base, ops, { undo = false, publish } = {}) {
   const done = await changeProjectFilm(root, (start, current) => {
+    if (publish && base !== current.rev) throw new EditError('Film changed since read_edit', 'conflict');
     /* a film.html that does not read is the agent's to fix: Studio never writes over it */
     if (!current.value && (current.text.trim() || (base != null && base !== current.rev))) {
       throw new EditError(current.problems.join('\n'), 'invalid');
@@ -178,7 +182,7 @@ export async function editProjectFilm(root, base, ops, { undo = false } = {}) {
     const { doc, problems } = readFilm(value);
     if (!doc) throw new EditError(problems.join('\n'), 'invalid');
     return { value, doc };
-  }, { ops, undo });
+  }, { ops, undo, publish });
   if (!done) throw new EditError('nothing to edit', 'invalid');
   return { text: done.text, rev: done.rev, value: done.value, doc: done.doc, rebased: base != null && base !== done.current.rev };
 }

@@ -1,6 +1,7 @@
 import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import {
   canResumeCloudTask,
+  unresolvedCloudRequest,
   LOCAL_GENERATION_RECOVERY_STAGE,
 } from '../../../../packages/shared/models/generation-submission';
 import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
@@ -61,6 +62,7 @@ const canRetry = (project: Project, task: GenerationTask): boolean => {
   return (
     ['failed', 'interrupted'].includes(task.status) &&
     !canResume(task) &&
+    !unresolvedCloudRequest(task) &&
     (task.kind === 'image' || task.kind === 'video' || task.kind === 'audio') &&
     ['openkino', 'local_cli'].includes(task.config.provider) &&
     task.inputReferences !== undefined &&
@@ -202,6 +204,7 @@ export class HistoryService {
   constructor(
     private readonly store: ProjectStore,
     private readonly readLocale: () => DesktopLocale = () => 'zh-CN',
+    private readonly canReadTask: (task: GenerationTask) => boolean = () => true,
   ) {}
 
   /** Identity-only resolution for the existing native no-resubmit resume path. */
@@ -226,6 +229,7 @@ export class HistoryService {
     const task = project.tasks.find(item => item.id === selected.taskId);
     if (
       !task ||
+      !this.canReadTask(task) ||
       fingerprint(project, task, selected.assetId) !== selected.fingerprint ||
       (selected.assetId !== undefined && !task.resultAssetIds.includes(selected.assetId))
     )
@@ -249,6 +253,7 @@ export class HistoryService {
     const task = project.tasks.find(item => item.id === selected.taskId);
     if (
       !task ||
+      !this.canReadTask(task) ||
       fingerprint(project, task, selected.assetId) !== selected.fingerprint ||
       (selected.assetId !== undefined && !task.resultAssetIds.includes(selected.assetId))
     )
@@ -271,7 +276,7 @@ export class HistoryService {
       const project = projects.get(selection.sourceProjectId);
       if (!project) return 'missing-source';
       const task = project.tasks.find(item => item.id === selection.taskId);
-      if (!task) {
+      if (!task || !this.canReadTask(task)) {
         return 'missing-task';
       }
       if (fingerprint(project, task, selection.assetId) !== selection.fingerprint) return 'stale';
@@ -441,6 +446,7 @@ export class HistoryService {
     }[] = [];
     for (const project of projects) {
       for (const task of project.tasks) {
+        if (!this.canReadTask(task)) continue;
         if (query.kind !== 'all' && task.kind !== query.kind) continue;
         for (const assetId of task.resultAssetIds.length ? task.resultAssetIds : [undefined]) {
           const asset = assetId ? project.assets[assetId] : undefined;
@@ -520,7 +526,7 @@ export class HistoryService {
           ...(duration === undefined ? {} : { duration }),
         };
       }
-      if (!task) throw new Error('历史任务不存在');
+      if (!task || !this.canReadTask(task)) throw new Error('历史任务不存在');
       const note = statusNote(task);
       return {
         id,

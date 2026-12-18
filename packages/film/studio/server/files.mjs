@@ -87,7 +87,7 @@ export function inProject(/** @type {string} */ root, /** @type {string} */ rel)
  */
 function entryInside(root, rel) {
   const cut = typeof rel === 'string' ? rel.lastIndexOf('/') : -1;
-  const pathEq = (a, b) => process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
+  const pathEq = (/** @type {string} */ a, /** @type {string} */ b) => process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
   /* in Saved, the person's own library, a link may be anywhere, its top too */
   const saved = typeof rel === 'string' && Boolean(rel) && pathEq(root, savedRoot());
   if ((cut > 0 && rel.startsWith(`${ASSETS}/`)) || saved) {
@@ -697,7 +697,7 @@ export async function bringIn(root, into, paths, mode, { anywhere = false, platf
     /* the person picked it: theirs to read, whichever link leads there */
     addLinkedPlaces([from]);
     return queuedImport(dir, async () => {
-      const samePath = (a, b) => platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+      const samePath = (/** @type {string} */ a, /** @type {string} */ b) => platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
       const saved = mediaReferences(root).find((ref) => samePath(ref.to, from) && samePath(dirname(join(root, ref.name)), dir) && referenceSource(root, join(root, ref.name)));
       if (saved) return saved.name;
       const same = (await readdir(dir)).find((n) => {

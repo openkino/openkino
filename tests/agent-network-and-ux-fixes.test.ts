@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { agentNetworkEnvironment, embeddedAgentNetworkEnvironment } from '../apps/desktop/main/agent/agent-network';
 import { createPiProviderFetch } from '../apps/desktop/main/agent/pi-network';
+import { agentViewFocus, initialAgentViewFocus } from '../apps/desktop/renderer/agent-chat/agent-view-focus';
 import { promptMentionQuery } from '../apps/desktop/renderer/generation/prompt-editor-model';
 import { modelVendor } from '../packages/shared/models/generation-model-groups';
 import { openkinoCloud } from '../packages/shared/ipc/openkino-cloud';
@@ -136,5 +137,23 @@ describe('OpenKino Cloud chat models (Claude Opus 5.5 + vendor icons)', () => {
     expect(modelVendor('kimi-k3', 'Kimi K3')?.key).toBe('kimi');
     expect(modelVendor('glm-5.3', 'GLM 5.3')?.key).toBe('zhipu');
     expect(modelVendor('minimax-m4', 'MiniMax M4')?.key).toBe('minimax');
+  });
+});
+
+describe('Project-local editor focus', () => {
+  it('leaves the editor when a different project takes the foreground', () => {
+    const editor = agentViewFocus(initialAgentViewFocus, { type: 'touch', surface: 'editor', nodeId: 'same' });
+    expect(editor.openEdit).toBe('same');
+    expect(agentViewFocus(editor, { type: 'idle' }).openEdit).toBe('same');
+    expect(agentViewFocus(editor, { type: 'projectChanged' })).toEqual(initialAgentViewFocus);
+  });
+
+  it('does not carry editor dismissal into the next project', () => {
+    const touched = agentViewFocus(initialAgentViewFocus, { type: 'touch', surface: 'editor', nodeId: 'same' });
+    const dismissed = agentViewFocus(touched, { type: 'close' });
+    expect(agentViewFocus(dismissed, { type: 'reveal', nodeId: 'same' }).openEdit).toBeUndefined();
+    const next = agentViewFocus(dismissed, { type: 'projectChanged' });
+    expect(next).toEqual(initialAgentViewFocus);
+    expect(agentViewFocus(next, { type: 'reveal', nodeId: 'same' }).openEdit).toBe('same');
   });
 });

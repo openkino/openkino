@@ -17,6 +17,8 @@ export interface RuntimeMcpServer {
   headers?: Record<string, string>;
 }
 export interface RuntimeContext {
+  /** Recheck the host admission after adapter startup and before sending a prompt. */
+  assertTurn?(): void;
   cwd?: string;
   dataRoot?: string;
   /** Directories put first on the agent's PATH: the app's own ffmpeg/ffprobe, so shell work matches every user's install. */ binDirectories?: string[];

@@ -52,7 +52,7 @@ const making = new Map();
  * @param {string} root @param {string} rel
  */
 async function playableCopy(root, rel) {
-  const withinRoot = (base, candidate) => {
+  const withinRoot = (/** @type {string} */ base, /** @type {string} */ candidate) => {
     const b = process.platform === 'win32' ? base.toLowerCase() : base;
     const c = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
     return c !== b && c.startsWith(b.endsWith(sep) ? b : b + sep);

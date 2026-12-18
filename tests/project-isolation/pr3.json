@@ -1,0 +1,1299 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T02-min",
+      "group": "T02",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "最小化",
+      "action": "Tx 读取后最小化，继续提交。",
+      "check": "项目选择代际不变，原轮次成功一次。",
+      "params": {
+        "variant": "min"
+      },
+      "expect": {
+        "selectionChanges": 0,
+        "Xwrites": 1,
+        "turns": 1,
+        "grantRefreshes": 0
+      },
+      "phases": ["runTurn", "changeView", "commitOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T02-restore",
+      "group": "T02",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "恢复焦点",
+      "action": "Tx 读取后恢复焦点，继续提交。",
+      "check": "项目选择代际不变，原轮次成功一次。",
+      "params": {
+        "variant": "restore"
+      },
+      "expect": {
+        "selectionChanges": 0,
+        "Xwrites": 1,
+        "turns": 1,
+        "grantRefreshes": 0
+      },
+      "phases": ["runTurn", "changeView", "commitOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T02-hide",
+      "group": "T02",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "关闭面板",
+      "action": "Tx 读取后关闭面板，继续提交。",
+      "check": "项目选择代际不变，原轮次成功一次。",
+      "params": {
+        "variant": "hide"
+      },
+      "expect": {
+        "selectionChanges": 0,
+        "Xwrites": 1,
+        "turns": 1,
+        "grantRefreshes": 0
+      },
+      "phases": ["runTurn", "changeView", "commitOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T02-chat",
+      "group": "T02",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "切换同项目聊天",
+      "action": "Tx 读取后切换同项目聊天，继续提交。",
+      "check": "项目选择代际不变，原轮次成功一次。",
+      "params": {
+        "variant": "chat"
+      },
+      "expect": {
+        "selectionChanges": 0,
+        "Xwrites": 1,
+        "turns": 1,
+        "grantRefreshes": 0
+      },
+      "phases": ["runTurn", "changeView", "commitOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T02-view",
+      "group": "T02",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "切换同项目视图",
+      "action": "Tx 读取后切换同项目视图，继续提交。",
+      "check": "项目选择代际不变，原轮次成功一次。",
+      "params": {
+        "variant": "view"
+      },
+      "expect": {
+        "selectionChanges": 0,
+        "Xwrites": 1,
+        "turns": 1,
+        "grantRefreshes": 0
+      },
+      "phases": ["runTurn", "changeView", "commitOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T02-same",
+      "group": "T02",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "重复选择当前项目",
+      "action": "Tx 读取后重复选择当前项目，继续提交。",
+      "check": "项目选择代际不变，原轮次成功一次。",
+      "params": {
+        "variant": "same"
+      },
+      "expect": {
+        "selectionChanges": 0,
+        "Xwrites": 1,
+        "turns": 1,
+        "grantRefreshes": 0
+      },
+      "phases": ["runTurn", "changeView", "commitOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T03-none",
+      "group": "T03",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "不挂面板",
+      "action": "暂停窗口写和项目写，X 切 Y 切 X，不挂面板。",
+      "check": "旧窗口请求作废，项目写在原轮完成一次。",
+      "params": {
+        "variant": "none"
+      },
+      "expect": {
+        "windowWrites": 0,
+        "Xwrites": 1,
+        "grantRefreshes": 0,
+        "selection": ["X", "Y", "X"]
+      },
+      "phases": ["holdViewAndProjectOps", "switchAwayAndBack", "warmup", "release"],
+      "suite": "system"
+    },
+    {
+      "id": "T03-other",
+      "group": "T03",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "预热其他聊天",
+      "action": "暂停窗口写和项目写，X 切 Y 切 X，预热其他聊天。",
+      "check": "旧窗口请求作废，项目写在原轮完成一次。",
+      "params": {
+        "variant": "other"
+      },
+      "expect": {
+        "windowWrites": 0,
+        "Xwrites": 1,
+        "grantRefreshes": 0,
+        "selection": ["X", "Y", "X"]
+      },
+      "phases": ["holdViewAndProjectOps", "switchAwayAndBack", "warmup", "release"],
+      "suite": "system"
+    },
+    {
+      "id": "T03-self",
+      "group": "T03",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "预热原聊",
+      "action": "暂停窗口写和项目写，X 切 Y 切 X，预热原聊。",
+      "check": "旧窗口请求作废，项目写在原轮完成一次。",
+      "params": {
+        "variant": "self"
+      },
+      "expect": {
+        "windowWrites": 0,
+        "Xwrites": 1,
+        "grantRefreshes": 0,
+        "selection": ["X", "Y", "X"]
+      },
+      "phases": ["holdViewAndProjectOps", "switchAwayAndBack", "warmup", "release"],
+      "suite": "system"
+    },
+    {
+      "id": "T03-ended",
+      "group": "T03",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "结束原轮后预热",
+      "action": "暂停窗口写和项目写，X 切 Y 切 X，结束原轮后预热。",
+      "check": "两个旧请求均不能生效。",
+      "params": {
+        "variant": "ended"
+      },
+      "expect": {
+        "windowWrites": 0,
+        "Xwrites": 0,
+        "grantRefreshes": 0,
+        "selection": ["X", "Y", "X"]
+      },
+      "phases": ["holdViewAndProjectOps", "switchAwayAndBack", "warmup", "release"],
+      "suite": "system"
+    },
+    {
+      "id": "T04-selection",
+      "group": "T04",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "选区",
+      "action": "在 Y 前台执行 X 的读取与选区操作，回 X 后改变目标。",
+      "check": "项目读取正常。界面操作等待，原目标已变则拒绝旧操作。",
+      "params": {
+        "variant": "selection"
+      },
+      "expect": {
+        "Xread": "X0",
+        "viewState": "waiting",
+        "staleWindowWrites": 0,
+        "forcedFocus": 0
+      },
+      "phases": ["bindSelection", "switchAway", "callViewAndProject", "changeSelection", "verify"],
+      "suite": "system"
+    },
+    {
+      "id": "T04-viewport",
+      "group": "T04",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "视口",
+      "action": "在 Y 前台执行 X 的读取与视口操作，回 X 后改变目标。",
+      "check": "项目读取正常。界面操作等待，原目标已变则拒绝旧操作。",
+      "params": {
+        "variant": "viewport"
+      },
+      "expect": {
+        "Xread": "X0",
+        "viewState": "waiting",
+        "staleWindowWrites": 0,
+        "forcedFocus": 0
+      },
+      "phases": ["bindSelection", "switchAway", "callViewAndProject", "changeSelection", "verify"],
+      "suite": "system"
+    },
+    {
+      "id": "T04-focus",
+      "group": "T04",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "定位节点",
+      "action": "在 Y 前台执行 X 的读取与定位节点操作，回 X 后改变目标。",
+      "check": "项目读取正常。界面操作等待，原目标已变则拒绝旧操作。",
+      "params": {
+        "variant": "focus"
+      },
+      "expect": {
+        "Xread": "X0",
+        "viewState": "waiting",
+        "staleWindowWrites": 0,
+        "forcedFocus": 0
+      },
+      "phases": ["bindSelection", "switchAway", "callViewAndProject", "changeSelection", "verify"],
+      "suite": "system"
+    },
+    {
+      "id": "T04-unclassified",
+      "group": "T04",
+      "area": "窗口与路由",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "未分类工具",
+      "action": "在 Y 前台调用 X 尚未声明范围的工具。",
+      "check": "禁止默认授予后台范围，提示需要前台。",
+      "params": {
+        "variant": "unclassified"
+      },
+      "expect": {
+        "state": "waiting",
+        "Xwrites": 0,
+        "windowWrites": 0
+      },
+      "phases": ["bindX", "selectY", "invokeUnclassifiedTool"],
+      "suite": "system"
+    },
+    {
+      "id": "T06-end-queued",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "轮次结束",
+      "action": "在入队后、提交前轮次结束，再预热并尝试旧写。",
+      "check": "未提交请求被拒，旧授权不能复活。",
+      "params": {
+        "variant": "end-queued",
+        "reason": "end",
+        "pause": "queued"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-end-committed",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "轮次结束",
+      "action": "在持久提交后、回包前轮次结束，再预热并尝试旧写。",
+      "check": "保留原提交事实，旧授权不可追加写入。",
+      "params": {
+        "variant": "end-committed",
+        "reason": "end",
+        "pause": "committed"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-stop-queued",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "停止轮次",
+      "action": "在入队后、提交前停止轮次，再预热并尝试旧写。",
+      "check": "未提交请求被拒，旧授权不能复活。",
+      "params": {
+        "variant": "stop-queued",
+        "reason": "stop",
+        "pause": "queued"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-stop-committed",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "停止轮次",
+      "action": "在持久提交后、回包前停止轮次，再预热并尝试旧写。",
+      "check": "保留原提交事实，旧授权不可追加写入。",
+      "params": {
+        "variant": "stop-committed",
+        "reason": "stop",
+        "pause": "committed"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-close-queued",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "确认关闭项目",
+      "action": "在入队后、提交前确认关闭项目，再预热并尝试旧写。",
+      "check": "未提交请求被拒，旧授权不能复活。",
+      "params": {
+        "variant": "close-queued",
+        "reason": "close",
+        "pause": "queued"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-close-committed",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "确认关闭项目",
+      "action": "在持久提交后、回包前确认关闭项目，再预热并尝试旧写。",
+      "check": "保留原提交事实，旧授权不可追加写入。",
+      "params": {
+        "variant": "close-committed",
+        "reason": "close",
+        "pause": "committed"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-revoke-queued",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "显式撤权",
+      "action": "在入队后、提交前显式撤权，再预热并尝试旧写。",
+      "check": "未提交请求被拒，旧授权不能复活。",
+      "params": {
+        "variant": "revoke-queued",
+        "reason": "revoke",
+        "pause": "queued"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T06-revoke-committed",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "显式撤权",
+      "action": "在持久提交后、回包前显式撤权，再预热并尝试旧写。",
+      "check": "保留原提交事实，旧授权不可追加写入。",
+      "params": {
+        "variant": "revoke-committed",
+        "reason": "revoke",
+        "pause": "committed"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-expire-queued",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "授权到期",
+      "action": "在入队后、提交前授权到期，再预热并尝试旧写。",
+      "check": "未提交请求被拒，旧授权不能复活。",
+      "params": {
+        "variant": "expire-queued",
+        "reason": "expire",
+        "pause": "queued"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-expire-committed",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "授权到期",
+      "action": "在持久提交后、回包前授权到期，再预热并尝试旧写。",
+      "check": "保留原提交事实，旧授权不可追加写入。",
+      "params": {
+        "variant": "expire-committed",
+        "reason": "expire",
+        "pause": "committed"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-delete-queued",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "删除并重建",
+      "action": "在入队后、提交前删除并重建，再预热并尝试旧写。",
+      "check": "未提交请求被拒，旧授权不能复活。",
+      "params": {
+        "variant": "delete-queued",
+        "reason": "delete",
+        "pause": "queued"
+      },
+      "expect": {
+        "originalCommits": 0,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T06-delete-committed",
+      "group": "T06",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "删除并重建",
+      "action": "在持久提交后、回包前删除并重建，再预热并尝试旧写。",
+      "check": "保留原提交事实，旧授权不可追加写入。",
+      "params": {
+        "variant": "delete-committed",
+        "reason": "delete",
+        "pause": "committed"
+      },
+      "expect": {
+        "originalCommits": 1,
+        "staleWrites": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["stageWrite", "invalidateAtBarrier", "retryOldGrant"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-allowed",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "合法批准",
+      "action": "在 Y 为 X 的测试请求合法批准，答复者有权且策略允许。",
+      "check": "卡只消费一次，原操作仅受理一次，Y 不受影响。",
+      "params": {
+        "variant": "allowed",
+        "limit": 10,
+        "quote": 9
+      },
+      "expect": {
+        "approvalUses": 1,
+        "accepted": 1,
+        "Ywrites": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-duplicate",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "并发双击",
+      "action": "在 Y 为 X 的测试请求并发双击，答复者有权且策略允许。",
+      "check": "卡只消费一次，原操作仅受理一次，Y 不受影响。",
+      "params": {
+        "variant": "duplicate",
+        "limit": 10,
+        "quote": 9
+      },
+      "expect": {
+        "approvalUses": 1,
+        "accepted": 1,
+        "Ywrites": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-cap",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "恰好等于限额",
+      "action": "实际报价等于配置上限。由获准身份在 Y 答复 X 的测试请求。",
+      "check": "卡只消费一次，原操作仅受理一次，Y 不受影响。",
+      "params": {
+        "variant": "cap",
+        "limit": 10,
+        "quote": 10
+      },
+      "expect": {
+        "approvalUses": 1,
+        "accepted": 1,
+        "Ywrites": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-project",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "错项目",
+      "action": "对 X 待审批操作注入错项目，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "project"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-chat",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "错聊天",
+      "action": "对 X 待审批操作注入错聊天，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "chat"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-turn",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "过期轮次",
+      "action": "对 X 待审批操作注入过期轮次，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "turn"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-card",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "错卡片",
+      "action": "对 X 待审批操作注入错卡片，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "card"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-params",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "参数指纹变更",
+      "action": "对 X 待审批操作注入参数指纹变更，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "params"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-price",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "报价变更",
+      "action": "对 X 待审批操作注入报价变更，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "price"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-missing",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "缺少报价",
+      "action": "对 X 待审批操作注入缺少报价，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "missing"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-over",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "超过上限",
+      "action": "对 X 待审批操作注入超过上限，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "over",
+        "limit": 10,
+        "quote": 11
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-disabled",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "审批开关关闭",
+      "action": "对 X 待审批操作注入审批开关关闭，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "disabled"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-form",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "外部代答表单",
+      "action": "对 X 待审批操作注入外部代答表单，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "form"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-readonly",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "只读身份",
+      "action": "对 X 待审批操作注入只读身份，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "readonly"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-revoked",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "生效前撤权",
+      "action": "对 X 待审批操作注入生效前撤权，尝试提交。",
+      "check": "原请求没有发出，不能误批准其他操作。报价或参数变更须重审。",
+      "params": {
+        "variant": "revoked"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-reject",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "明确拒绝",
+      "action": "对 X 待审批操作注入明确拒绝，尝试提交。",
+      "check": "批准次数为零，明确拒绝后不提交。",
+      "params": {
+        "variant": "reject"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0,
+        "foreignDecisions": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-post-price",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "批准后涨价",
+      "action": "已批准，发出请求前涨价，再恢复执行。",
+      "check": "临界点复验阻止按旧审批发出。",
+      "params": {
+        "variant": "post-price"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T09-post-payload",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "批准后修改参数",
+      "action": "已批准，发出请求前修改参数，再恢复执行。",
+      "check": "临界点复验阻止按旧审批发出。",
+      "params": {
+        "variant": "post-payload"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-post-access",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "批准后撤权",
+      "action": "已批准，发出请求前撤权，再恢复执行。",
+      "check": "临界点复验阻止按旧审批发出。",
+      "params": {
+        "variant": "post-access"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T09-restart",
+      "group": "T09",
+      "area": "审批",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "批准后中断",
+      "action": "在已消费审批卡、尚未完成首次发单前重启，重放旧答复。",
+      "check": "旧批准不可被重复使用。必须重验当前权限和报价。",
+      "params": {
+        "variant": "restart"
+      },
+      "expect": {
+        "duplicateDecisions": 0,
+        "unauthorizedSubmits": 0
+      },
+      "phases": ["prepareCard", "interleaveDecision", "verifyBeforeSubmit", "observeLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T16-race",
+      "group": "T16",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "并发同参重发",
+      "action": "新轮已启动，令展示失败，随后并发同参重发。",
+      "check": "只产生一个聊天和一个轮次。改参拒绝，其余复用启动回执。",
+      "params": {
+        "variant": "race"
+      },
+      "expect": {
+        "chats": 1,
+        "turns": 1,
+        "retry": "reused"
+      },
+      "phases": ["startChat", "failPresentation", "retry"],
+      "suite": "system"
+    },
+    {
+      "id": "T16-reopen",
+      "group": "T16",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "重启后重试",
+      "action": "新轮已启动，令展示失败，随后重启后重试。",
+      "check": "只产生一个聊天和一个轮次。改参拒绝，其余复用启动回执。",
+      "params": {
+        "variant": "reopen"
+      },
+      "expect": {
+        "chats": 1,
+        "turns": 1,
+        "retry": "reused"
+      },
+      "phases": ["startChat", "failPresentation", "retry"],
+      "suite": "system"
+    },
+    {
+      "id": "T16-altered",
+      "group": "T16",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "相同编号改参",
+      "action": "新轮已启动，令展示失败，随后相同编号改参。",
+      "check": "只产生一个聊天和一个轮次。改参拒绝，其余复用启动回执。",
+      "params": {
+        "variant": "altered"
+      },
+      "expect": {
+        "chats": 1,
+        "turns": 1,
+        "retry": "rejected"
+      },
+      "phases": ["startChat", "failPresentation", "retry"],
+      "suite": "system"
+    },
+    {
+      "id": "T16-steer",
+      "group": "T16",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "桌面",
+      "title": "运行中再发消息",
+      "action": "同聊已有运行轮次，发送一条允许引导的消息，重复相同请求号。",
+      "check": "只投递一次，不另开轮次。",
+      "params": {
+        "variant": "steer"
+      },
+      "expect": {
+        "turns": 1,
+        "deliveries": 1
+      },
+      "phases": ["startTurn", "sendSameSteerTwice", "countDeliveries"],
+      "suite": "system"
+    },
+    {
+      "id": "R07-state",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "项目内容",
+      "action": "X 身份指向 Y 的同名对象，尝试访问项目内容。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "state"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-asset",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "资源文件",
+      "action": "X 身份指向 Y 的同名对象，尝试访问资源文件。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "asset"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-job",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "任务详情",
+      "action": "X 身份指向 Y 的同名对象，尝试访问任务详情。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "job"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-receipt",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "其他主体回执",
+      "action": "X 身份指向 Y 的同名对象，尝试访问其他主体回执。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "receipt"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-approval",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "审批信息",
+      "action": "X 身份指向 Y 的同名对象，尝试访问审批信息。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "approval"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-edit",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "修改命令",
+      "action": "X 身份指向 Y 的同名对象，尝试访问修改命令。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "edit"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-events",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "订阅事件",
+      "action": "X 身份指向 Y 的同名对象，尝试访问订阅事件。",
+      "check": "拒绝，未泄露其他项目数据或元信息，未写入。",
+      "params": {
+        "variant": "events"
+      },
+      "expect": {
+        "denied": true,
+        "leakedRecords": 0,
+        "Ywrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R07-readOnly",
+      "group": "R07",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "只读降权",
+      "action": "X 的编辑授权降为只读。读 X，再提交排队中的旧写。",
+      "check": "读仍可用，写入失败。",
+      "params": {
+        "variant": "readOnly"
+      },
+      "expect": {
+        "Xread": "X0",
+        "Xwrites": 0
+      },
+      "phases": ["bindPrincipal", "requestOutsideScope", "audit"],
+      "suite": "regression"
+    },
+    {
+      "id": "R08-window",
+      "group": "R08",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "窗口令牌",
+      "action": "重启后重用原窗口令牌，核对历史和当前权限。",
+      "check": "历史可见，旧凭证不能直接生效。",
+      "params": {
+        "variant": "window"
+      },
+      "expect": {
+        "staleAccepted": 0,
+        "historyPreserved": true
+      },
+      "phases": ["captureIdentifiers", "restart", "replay"],
+      "suite": "regression"
+    },
+    {
+      "id": "R08-grant",
+      "group": "R08",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "轮次许可",
+      "action": "重启后重用原轮次许可，核对历史和当前权限。",
+      "check": "历史可见，旧凭证不能直接生效。",
+      "params": {
+        "variant": "grant"
+      },
+      "expect": {
+        "staleAccepted": 0,
+        "historyPreserved": true
+      },
+      "phases": ["captureIdentifiers", "restart", "replay"],
+      "suite": "regression"
+    },
+    {
+      "id": "R08-card",
+      "group": "R08",
+      "area": "轮次与授权",
+      "stage": "PR3",
+      "layer": "集成",
+      "title": "旧审批卡",
+      "action": "重启后重用原旧审批卡，核对历史和当前权限。",
+      "check": "历史可见，旧凭证不能直接生效。",
+      "params": {
+        "variant": "card"
+      },
+      "expect": {
+        "staleAccepted": 0,
+        "historyPreserved": true
+      },
+      "phases": ["captureIdentifiers", "restart", "replay"],
+      "suite": "regression"
+    }
+  ]
+}

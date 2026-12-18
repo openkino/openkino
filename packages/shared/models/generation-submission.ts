@@ -11,6 +11,14 @@ export function isLocalMediaHandle(id: string) {
   return /^(image|video|audio)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 }
 
+export function unresolvedCloudRequest(task: GenerationTask) {
+  return (
+    task.jobPhase === 'submit_unknown' ||
+    task.jobPhase === 'cancel_pending' ||
+    (task.jobPhase === 'accepted' && task.status === 'interrupted')
+  );
+}
+
 export function canResumeCloudTask(task: GenerationTask) {
   return (
     task.config.provider === 'openkino' &&

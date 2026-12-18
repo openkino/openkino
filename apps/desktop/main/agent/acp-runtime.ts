@@ -96,6 +96,8 @@ export class AcpRuntime implements AgentRuntime {
 
   private startupCancelled = false;
 
+  private sending = false;
+
   private steerable = false;
 
   private openSteer?: (text: string, references?: AgentUserReference[]) => Promise<void>;
@@ -158,10 +160,12 @@ export class AcpRuntime implements AgentRuntime {
   }
 
   private async wait<T>(operation: Promise<T>): Promise<T> {
+    const child = this.child;
     try {
       return await Promise.race([operation, this.childFailure as Promise<never>]);
     } catch (error) {
       await new Promise(resolve => setTimeout(resolve, 10));
+      if (this.child !== child) throw error;
       if (this.child?.exitCode !== null || this.child?.signalCode || this.child?.stdout?.destroyed) {
         const failure = this.childFailure;
         this.session = undefined;
@@ -195,6 +199,7 @@ export class AcpRuntime implements AgentRuntime {
   }
 
   private async answerPermission(params: RequestPermissionRequest) {
+    const ask = this.askUser;
     const select = (kind: 'allow_once' | 'allow_always' | 'reject_once') => {
       const option = params.options.find(item => item.kind === kind);
       if (!option) throw new Error(`ACP permission request has no ${kind} option: ${JSON.stringify(params.options)}`);
@@ -225,7 +230,8 @@ export class AcpRuntime implements AgentRuntime {
     const target = typeof command === 'string' ? command : params.toolCall.locations?.[0]?.path;
     const allowAlways = params.options.some(item => item.kind === 'allow_always');
     try {
-      const decision = await this.askUser!({
+      if (!ask || ask !== this.askUser) throw new ApprovalCancelled('Adapter session ended');
+      const decision = await ask({
         toolName: title,
         title,
         ...(target ? { target } : {}),
@@ -389,7 +395,25 @@ export class AcpRuntime implements AgentRuntime {
   }
 
   async startTurn(chatId: string, text: string, context: RuntimeContext = {}) {
+    this.sending = true;
+    try {
+      await this.promptTurn(chatId, text, context);
+    } finally {
+      this.sending = false;
+    }
+  }
+
+  private async promptTurn(chatId: string, text: string, context: RuntimeContext) {
     this.startupCancelled = false;
+    // MCP credentials are fixed by ACP at session setup. Resume the native
+    // transcript with the new turn endpoint, never a previous or warm token.
+    if (context.mcpToken) {
+      if (this.startup) await this.startup;
+      if (this.startupCancelled) return;
+      context.assertTurn?.();
+      if (this.session && this.sessionToken !== context.mcpToken) await this.dispose();
+      context.assertTurn?.();
+    }
     this.askUser = context.requestPermission;
     this.askForm = context.requestElicitation;
     // The turn enters the transcript only once its session runs, as for every agent: a startup failure (a missing Codex
@@ -400,11 +424,12 @@ export class AcpRuntime implements AgentRuntime {
       });
     // A cancel during startup ends the turn without an answer; any other startup failure propagates.
     if (this.startupCancelled) return;
-    this.turnActive = true;
+    context.assertTurn?.();
     await this.idleChain;
     await this.closeIdle(chatId);
     // Taken before this turn's own messages: what other agents or models answered since this session last ran.
     const handoff = await this.store.handoff(this.projectId, chatId, this.source);
+    context.assertTurn?.();
     const user: AgentMessage = {
       id: randomUUID(),
       role: 'user',
@@ -418,6 +443,13 @@ export class AcpRuntime implements AgentRuntime {
     await this.store.appendMessage(this.projectId, chatId, assistant);
     // Tools can finish after their prompt ends. Recover their owners from the transcript before consuming the next turn's updates.
     const writer = this.updateWriter(chatId, await this.toolOwners(chatId), () => assistant);
+    try {
+      context.assertTurn?.();
+    } catch (error) {
+      await this.store.retractTurn(this.projectId, chatId, [user.id, assistant.id]);
+      throw error;
+    }
+    this.turnActive = true;
     this.stall = watchTurnStall(this.store, this.projectId, chatId, this.stallThresholdMs);
     const responsePromise = this.wait(
       this.session!.prompt([
@@ -663,7 +695,8 @@ export class AcpRuntime implements AgentRuntime {
         try {
           update = await this.wait(session.nextUpdate());
         } catch (error) {
-          if (this.reader === session) this.reader = undefined;
+          if (this.reader !== session) return;
+          this.reader = undefined;
           if (this.turnActive) this.deliver({ error });
           return;
         }
@@ -695,7 +728,9 @@ export class AcpRuntime implements AgentRuntime {
     await this.store.markNativeSeen(this.projectId, chatId, this.source);
   }
 
-  // A send can arrive while the warm-up is still starting; both must share one adapter process.
+  // A warm session has no authority. A turn always needs its own MCP bearer.
+  private sessionToken?: string;
+
   private ensureSession(chatId: string, context: RuntimeContext) {
     return (this.startup ??= this.startSession(chatId, context).finally(() => {
       this.startup = undefined;
@@ -703,6 +738,7 @@ export class AcpRuntime implements AgentRuntime {
   }
 
   async prepare(chatId: string, context: RuntimeContext = {}) {
+    if (this.sending) return;
     this.chatId = chatId;
     if (!this.session)
       await this.ensureSession(chatId, context).catch(async error => {
@@ -735,6 +771,7 @@ export class AcpRuntime implements AgentRuntime {
 
   private async startSession(chatId: string, context: RuntimeContext) {
     this.chatId = chatId;
+    this.sessionToken = context.mcpToken;
     this.modesApplied = false;
     // agy's skip-permissions is a launch flag, not an ACP mode: the chat's mode menu offers it as one more mode (SKIP_PERMISSIONS).
     this.flagged = this.kind === 'antigravity' && (await this.store.preferredMode(this.kind)) === SKIP_PERMISSIONS;
@@ -841,10 +878,11 @@ export class AcpRuntime implements AgentRuntime {
     this.child.stderr?.on('data', chunk => {
       stderrTail = (stderrTail + chunk).slice(-4000);
     });
+    const child = this.child;
     this.childFailure = new Promise<never>((_, reject) => {
       this.child!.once('error', reject);
       this.child!.once('exit', (code, signal) => {
-        if (this.intentionalExit) return;
+        if (this.intentionalExit || this.child !== child) return;
         reject(
           new Error(
             `ACP adapter exited with code ${code}${signal ? ` (${signal})` : ''}${stderrTail ? `\n${stderrTail}` : ''}`,
@@ -857,10 +895,20 @@ export class AcpRuntime implements AgentRuntime {
       Readable.toWeb(this.child.stdout!) as unknown as ReadableStream<Uint8Array>,
     );
     const app = client({ name: 'openkino-agent' });
-    app.onRequest(methods.client.session.requestPermission, ({ params }) => this.answerPermission(params));
+    const checkSession = () => {
+      if (this.child !== child) throw new Error('Adapter session ended');
+      context.assertTurn?.();
+    };
+    app.onRequest(methods.client.session.requestPermission, ({ params }) => {
+      checkSession();
+      return this.answerPermission(params);
+    });
     app.onRequest(methods.client.fs.readTextFile, async () => ({ content: '' }));
     app.onRequest(methods.client.fs.writeTextFile, async () => ({}));
-    app.onRequest(methods.client.elicitation.create, ({ params }) => this.answerElicitation(params));
+    app.onRequest(methods.client.elicitation.create, ({ params }) => {
+      checkSession();
+      return this.answerElicitation(params);
+    });
     app.onNotification(methods.client.session.update, ({ params }) => {
       this.stall?.update();
       this.trackMode(params.update);
@@ -980,6 +1028,11 @@ export class AcpRuntime implements AgentRuntime {
 
   async dispose() {
     this.intentionalExit = true;
+    this.sessionToken = undefined;
+    this.reader = undefined;
+    this.askUser = undefined;
+    this.askForm = undefined;
+    this.toolCalls.clear();
     this.session?.dispose();
     const child = this.child;
     if (child?.pid && process.platform === 'win32') {

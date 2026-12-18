@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T14-changed",
+      "group": "T14",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "目标修订变化",
+      "action": "同一快照的原修改已生效但响应丢失。后台构建产物时目标修订变化。",
+      "check": "不发布为当前版，原修改结果按授权可追溯。",
+      "params": {
+        "variant": "changed"
+      },
+      "expect": {
+        "editCommits": 1,
+        "publications": 0,
+        "foreignOutputs": 0
+      },
+      "phases": ["freezeRevision", "changeDuringBuild", "publish"],
+      "suite": "system"
+    },
+    {
+      "id": "T14-revoked",
+      "group": "T14",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "发布许可撤销",
+      "action": "同一快照的原修改已生效但响应丢失。后台构建产物时发布许可撤销。",
+      "check": "不发布为当前版，原修改结果按授权可追溯。",
+      "params": {
+        "variant": "revoked"
+      },
+      "expect": {
+        "editCommits": 1,
+        "publications": 0,
+        "foreignOutputs": 0
+      },
+      "phases": ["freezeRevision", "changeDuringBuild", "publish"],
+      "suite": "system"
+    },
+    {
+      "id": "T14-unchanged",
+      "group": "T14",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "无冲突",
+      "action": "同一快照的原修改已生效但响应丢失。后台构建产物时无冲突。",
+      "check": "按原快照发布一次，原修改不重做。",
+      "params": {
+        "variant": "unchanged"
+      },
+      "expect": {
+        "editCommits": 1,
+        "publications": 1,
+        "foreignOutputs": 0
+      },
+      "phases": ["freezeRevision", "changeDuringBuild", "publish"],
+      "suite": "system"
+    },
+    {
+      "id": "T15-stay-built",
+      "group": "T15",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "留在 Y核对",
+      "action": "构建完成后丢回包，留在 Y并重复投递结果。",
+      "check": "按相同操作号指向唯一发布记录，不能误报未提交。",
+      "params": {
+        "variant": "stay-built",
+        "mode": "stay",
+        "pause": "built"
+      },
+      "expect": {
+        "publications": 1,
+        "outputRecords": 1,
+        "falseNotCommitted": 0
+      },
+      "phases": ["holdAfterBoundary", "loseAck", "replayResult"],
+      "suite": "system"
+    },
+    {
+      "id": "T15-stay-published",
+      "group": "T15",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "留在 Y核对",
+      "action": "已发布后丢回包，留在 Y并重复投递结果。",
+      "check": "按相同操作号指向唯一发布记录，不能误报未提交。",
+      "params": {
+        "variant": "stay-published",
+        "mode": "stay",
+        "pause": "published"
+      },
+      "expect": {
+        "publications": 1,
+        "outputRecords": 1,
+        "falseNotCommitted": 0
+      },
+      "phases": ["holdAfterBoundary", "loseAck", "replayResult"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T15-back-built",
+      "group": "T15",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "再切回 X核对",
+      "action": "构建完成后丢回包，再切回 X并重复投递结果。",
+      "check": "按相同操作号指向唯一发布记录，不能误报未提交。",
+      "params": {
+        "variant": "back-built",
+        "mode": "back",
+        "pause": "built"
+      },
+      "expect": {
+        "publications": 1,
+        "outputRecords": 1,
+        "falseNotCommitted": 0
+      },
+      "phases": ["holdAfterBoundary", "loseAck", "replayResult"],
+      "suite": "system"
+    },
+    {
+      "id": "T15-back-published",
+      "group": "T15",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "再切回 X核对",
+      "action": "已发布后丢回包，再切回 X并重复投递结果。",
+      "check": "按相同操作号指向唯一发布记录，不能误报未提交。",
+      "params": {
+        "variant": "back-published",
+        "mode": "back",
+        "pause": "published"
+      },
+      "expect": {
+        "publications": 1,
+        "outputRecords": 1,
+        "falseNotCommitted": 0
+      },
+      "phases": ["holdAfterBoundary", "loseAck", "replayResult"],
+      "suite": "system"
+    },
+    {
+      "id": "T15-restart-built",
+      "group": "T15",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "重启核对",
+      "action": "构建完成后丢回包，重启并重复投递结果。",
+      "check": "按相同操作号指向唯一发布记录，不能误报未提交。",
+      "params": {
+        "variant": "restart-built",
+        "mode": "restart",
+        "pause": "built"
+      },
+      "expect": {
+        "publications": 1,
+        "outputRecords": 1,
+        "falseNotCommitted": 0
+      },
+      "phases": ["holdAfterBoundary", "loseAck", "replayResult"],
+      "suite": "system"
+    },
+    {
+      "id": "T15-restart-published",
+      "group": "T15",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "桌面",
+      "title": "重启核对",
+      "action": "已发布后丢回包，重启并重复投递结果。",
+      "check": "按相同操作号指向唯一发布记录，不能误报未提交。",
+      "params": {
+        "variant": "restart-published",
+        "mode": "restart",
+        "pause": "published"
+      },
+      "expect": {
+        "publications": 1,
+        "outputRecords": 1,
+        "falseNotCommitted": 0
+      },
+      "phases": ["holdAfterBoundary", "loseAck", "replayResult"],
+      "suite": "system"
+    },
+    {
+      "id": "E01-resume",
+      "group": "E01",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "进程",
+      "title": "发布前强停",
+      "action": "产物已校验并登记，发布前强停，恢复后两次请求发布。",
+      "check": "复用有效产物，原版本一个发布记录。",
+      "params": {
+        "variant": "resume"
+      },
+      "expect": {
+        "rebuilds": 0,
+        "publications": 1,
+        "outputRecords": 1
+      },
+      "phases": ["persistArtifact", "terminate", "restart", "publishTwice"],
+      "suite": "system"
+    },
+    {
+      "id": "E02-truncated",
+      "group": "E02",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "集成",
+      "title": "截断临时文件",
+      "action": "发布前截断临时文件，再执行核对流程。",
+      "check": "无损坏结果被发布，明确失败或从有效快照恢复。",
+      "params": {
+        "variant": "truncated"
+      },
+      "expect": {
+        "badResultsPublished": 0,
+        "reposts": 0
+      },
+      "phases": ["buildArtifact", "corruptBeforePublish", "reconcile"],
+      "suite": "regression"
+    },
+    {
+      "id": "E02-missing",
+      "group": "E02",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "集成",
+      "title": "移走登记产物",
+      "action": "发布前移走登记产物，再执行核对流程。",
+      "check": "无损坏结果被发布，明确失败或从有效快照恢复。",
+      "params": {
+        "variant": "missing"
+      },
+      "expect": {
+        "badResultsPublished": 0,
+        "reposts": 0
+      },
+      "phases": ["buildArtifact", "corruptBeforePublish", "reconcile"],
+      "suite": "regression"
+    },
+    {
+      "id": "E02-hash",
+      "group": "E02",
+      "area": "快照与发布",
+      "stage": "PR6",
+      "layer": "集成",
+      "title": "结果校验值不符",
+      "action": "发布前结果校验值不符，再执行核对流程。",
+      "check": "无损坏结果被发布，明确失败或从有效快照恢复。",
+      "params": {
+        "variant": "hash"
+      },
+      "expect": {
+        "badResultsPublished": 0,
+        "reposts": 0
+      },
+      "phases": ["buildArtifact", "corruptBeforePublish", "reconcile"],
+      "suite": "regression"
+    }
+  ]
+}

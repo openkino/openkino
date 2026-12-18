@@ -24,6 +24,7 @@ type Shown = {
   url?: string;
   inset: number;
   ready: boolean;
+  draft?: boolean;
   spaLoaded?: boolean;
 };
 type Options = {
@@ -76,7 +77,18 @@ export class FilmEditorView {
     this.selections.set(selectionKey(this.originOfPage(event.sender)), selection);
   };
 
+  hasDraft(editorId: string) {
+    return [...this.views.values()].some(entry => entry.editorId === editorId && entry.draft);
+  }
+
+  private readonly onDraft = (event: Electron.IpcMainEvent, active: unknown) => {
+    const entry = [...this.views.values()].find(view => view.view.webContents === event.sender);
+    if (entry) entry.draft = active === true;
+    event.returnValue = true;
+  };
+
   constructor(private readonly options: Options) {
+    ipcMain.on('film:draft', this.onDraft);
     ipcMain.on('film:titlebar-inset', event => {
       event.returnValue = [...this.views.values()].find(entry => entry.view.webContents === event.sender)?.inset ?? 0;
     });
@@ -418,6 +430,7 @@ export class FilmEditorView {
   }
 
   stop(): void {
+    ipcMain.removeListener('film:draft', this.onDraft);
     ipcMain.removeListener('film:selection', this.onSelection);
     ipcMain.removeListener('film:ready', this.onReady);
     for (const owner of [...this.views.keys()]) this.disposeWindow(owner);

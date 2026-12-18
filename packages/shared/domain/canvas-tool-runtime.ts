@@ -21,10 +21,16 @@ export interface CanvasToolApproval {
   /** Approving may spend credits though there is no payment card; `credits` is the gateway quote when there is one. */
   paid?: { credits?: number };
 }
+/** In-process callbacks only. Never serialized in a card or exposed to a model. */
+export interface PaymentCheck {
+  check(): void;
+  refresh(): Promise<void>;
+  bindDecision(validate: () => void): void;
+}
 export interface CanvasToolSink {
   requestForm?(
     request: import('../ipc/agent-reply-form').AgentReplyFormRequest,
     signal: AbortSignal,
   ): Promise<import('../ipc/agent-reply-form').AgentReplyFormResult>;
-  approve(request: CanvasToolApproval): Promise<{ allow: boolean }>;
+  approve(request: CanvasToolApproval, paymentCheck?: PaymentCheck): Promise<{ allow: boolean }>;
 }

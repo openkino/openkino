@@ -246,6 +246,24 @@ export interface GenerationTask {
   inputReferences?: GenerationReference[];
   /** Frozen target identity; legacy tasks without it recover into History only. */
   targetFingerprint?: string;
+  /** Local admission identity. Never use a copied task to authorize a different installation or restore. */
+  jobInstance?: string;
+  /** Scope of the admitted result. Old jobs cannot publish after a pause. */
+  jobWriteRevision?: string;
+  /** Opaque, instance-specific account binding established before any job can be claimed. */
+  jobPrincipal?: string;
+  /** Independent from presentation status: interrupted can be safe to claim or unsafe to resend. */
+  jobPhase?:
+    | 'registered'
+    | 'awaiting_authorization'
+    | 'submit_unknown'
+    | 'accepted'
+    | 'cancel_pending'
+    | 'completed'
+    | 'cancelled'
+    | 'failed';
+  /** The result is available, but the Agent must explicitly continue its own workflow. */
+  agentDeliveryPending?: true;
   status: TaskStatus;
   progress: number;
   /** Native lifecycle description; never a fabricated model percentage. */
@@ -258,6 +276,8 @@ export interface GenerationTask {
   resultNodeIds?: string[];
   /** Text results live in the task document; they are not media files. */
   resultText?: string;
+  /** Generated result retained in history without changing its target. */
+  writeConflict?: 'VERSION_CONFLICT' | 'DRAFT_CONFLICT' | 'BACKGROUND_PAUSED';
   providerRequestId?: string;
   /** Video primary output was saved, but its requested last-frame image failed to fetch and can be recovered separately. */
   missingLastFrame?: boolean;
@@ -294,6 +314,15 @@ export interface TemplateRecord {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
 }
+export type DraftDocument = { text: string; textFormat?: CanvasNode['textFormat'] };
+export type TextDraftInput = { base: DraftDocument; value: DraftDocument };
+export type SavedTextDraft = TextDraftInput & { id: string; projectId: string; nodeId: string };
+export type TextDraftRequest = { projectId: string; nodeId: string } & (
+  | { action: 'read' }
+  | { action: 'save'; draft: TextDraftInput; expectedId: string | null }
+  | { action: 'discard'; expectedId: string }
+);
+
 export interface Project {
   trash?: { id: string; deletedAt: string; nodes: CanvasNode[]; edges: CanvasEdge[] }[];
   schemaVersion: 1;
@@ -613,6 +642,13 @@ export interface NativeAPI {
   runDiagnostics(): Promise<import('./desktop-diagnostics').DiagnosticsReport>;
   getLoginItem(): Promise<import('./desktop-diagnostics').LoginItemStatus>;
   setLoginItem(openAtLogin: boolean): Promise<import('./desktop-diagnostics').LoginItemStatus>;
+  /** Advertised only by task-center capable desktop windows. Authorization stays in the main process. */
+  readonly projectActivity: boolean;
+  getBackgroundWrites(): Promise<import('./project-activity').BackgroundWrites>;
+  setBackgroundWrites(input: import('./project-activity').BackgroundWrites): Promise<void>;
+  listProjectActivity(): Promise<import('./project-activity').ProjectActivity[]>;
+  onProjectActivity(callback: (signal: import('./project-activity').ActivitySignal | null) => void): () => void;
+  actOnProjectActivity(input: import('./project-activity').ActivityAction): Promise<void>;
   getTurnWebhook(): Promise<import('./turn-webhook').TurnWebhookStatus>;
   getExternalApprovals(): Promise<import('./external-approvals').ExternalApprovalPolicy>;
   saveExternalApprovals(
@@ -652,6 +688,7 @@ export interface NativeAPI {
   onCloseCancelled(callback: () => void): () => void;
   onWindowInactive(callback: () => void): () => void;
   loadProject(): Promise<Project>;
+  textDraft?(request: TextDraftRequest): Promise<SavedTextDraft | undefined>;
   editHistory(projectId: string): Promise<{ canUndo: boolean; canRedo: boolean }>;
   copyText(text: string): Promise<void>;
   copyCanvasNodes(input: {
@@ -670,6 +707,7 @@ export interface NativeAPI {
     expected?: {
       projectId: string;
       revision?: number;
+      nodeVersion?: { nodeId: string; version: string };
       unstackId?: string;
       addToGroup?: { nodeIds: string[]; targetGroupId: string };
     },
@@ -681,6 +719,7 @@ export interface NativeAPI {
   listProjects(): Promise<
     { id: string; name: string; updatedAt: string; nodeCount: number; thumbnailAssetId?: string }[]
   >;
+  confirmProjectClose?(id: string): Promise<boolean>;
   selectProject(id: string): Promise<Project>;
   /** UI-only project lifecycle; deliberately not available to Agent tools. */
   deleteProject(id: string, source?: 'home'): Promise<boolean>;

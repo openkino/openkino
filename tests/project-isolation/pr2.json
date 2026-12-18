@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "R01-1",
+      "group": "R01",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "1 个引用",
+      "action": "并行获取 X 共 1 次并取 Y。一次次归还 X。",
+      "check": "X 只创建一次，Y 独立。最后归还后无剩余引用。",
+      "params": {
+        "variant": "1",
+        "count": 1
+      },
+      "expect": {
+        "instancesCreatedX": 1,
+        "instancesCreatedY": 1,
+        "leasesX": 0
+      },
+      "phases": ["concurrentAcquire", "releaseAll"],
+      "suite": "regression"
+    },
+    {
+      "id": "R01-2",
+      "group": "R01",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "2 个引用",
+      "action": "并行获取 X 共 2 次并取 Y。一次次归还 X。",
+      "check": "X 只创建一次，Y 独立。最后归还后无剩余引用。",
+      "params": {
+        "variant": "2",
+        "count": 2
+      },
+      "expect": {
+        "instancesCreatedX": 1,
+        "instancesCreatedY": 1,
+        "leasesX": 0
+      },
+      "phases": ["concurrentAcquire", "releaseAll"],
+      "suite": "regression"
+    },
+    {
+      "id": "R01-20",
+      "group": "R01",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "20 个引用",
+      "action": "并行获取 X 共 20 次并取 Y。一次次归还 X。",
+      "check": "X 只创建一次，Y 独立。最后归还后无剩余引用。",
+      "params": {
+        "variant": "20",
+        "count": 20
+      },
+      "expect": {
+        "instancesCreatedX": 1,
+        "instancesCreatedY": 1,
+        "leasesX": 0
+      },
+      "phases": ["concurrentAcquire", "releaseAll"],
+      "suite": "smoke"
+    },
+    {
+      "id": "R02-retry",
+      "group": "R02",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "创建失败后重入",
+      "action": "两个调用共同等待，注入首次加载失败，再重试。",
+      "check": "两个请求均见失败。重试仅创建一个新实例，旧清理不能移除它。",
+      "params": {
+        "variant": "retry"
+      },
+      "expect": {
+        "initialRejects": 2,
+        "activeX": 1,
+        "createAttemptsX": 2
+      },
+      "phases": ["failFirstCreate", "retryAcquire"],
+      "suite": "regression"
+    },
+    {
+      "id": "R03-window",
+      "group": "R03",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "前台窗口",
+      "action": "仅保留前台窗口引用，时钟越过空闲期。归还两次，再越过空闲期。",
+      "check": "持有时不释放，归还后只销毁一次。计数不为负。",
+      "params": {
+        "variant": "window"
+      },
+      "expect": {
+        "disposedWhileHeld": 0,
+        "disposeCount": 1,
+        "leasesX": 0
+      },
+      "phases": ["retainOne", "advanceClock", "releaseTwice", "advanceClock"],
+      "suite": "regression"
+    },
+    {
+      "id": "R03-turn",
+      "group": "R03",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "运行轮次",
+      "action": "仅保留运行轮次引用，时钟越过空闲期。归还两次，再越过空闲期。",
+      "check": "持有时不释放，归还后只销毁一次。计数不为负。",
+      "params": {
+        "variant": "turn"
+      },
+      "expect": {
+        "disposedWhileHeld": 0,
+        "disposeCount": 1,
+        "leasesX": 0
+      },
+      "phases": ["retainOne", "advanceClock", "releaseTwice", "advanceClock"],
+      "suite": "regression"
+    },
+    {
+      "id": "R03-approval",
+      "group": "R03",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "待审批轮次",
+      "action": "仅保留待审批轮次引用，时钟越过空闲期。归还两次，再越过空闲期。",
+      "check": "持有时不释放，归还后只销毁一次。计数不为负。",
+      "params": {
+        "variant": "approval"
+      },
+      "expect": {
+        "disposedWhileHeld": 0,
+        "disposeCount": 1,
+        "leasesX": 0
+      },
+      "phases": ["retainOne", "advanceClock", "releaseTwice", "advanceClock"],
+      "suite": "regression"
+    },
+    {
+      "id": "R03-writer",
+      "group": "R03",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "单元",
+      "title": "写事务",
+      "action": "仅保留写事务引用，时钟越过空闲期。归还两次，再越过空闲期。",
+      "check": "持有时不释放，归还后只销毁一次。计数不为负。",
+      "params": {
+        "variant": "writer"
+      },
+      "expect": {
+        "disposedWhileHeld": 0,
+        "disposeCount": 1,
+        "leasesX": 0
+      },
+      "phases": ["retainOne", "advanceClock", "releaseTwice", "advanceClock"],
+      "suite": "regression"
+    },
+    {
+      "id": "R04-before",
+      "group": "R04",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "销毁开始前",
+      "action": "在销毁开始前同时收到打开 X 与受限回写。",
+      "check": "最多一个可写实例。原结果只写一次，新请求不死锁。",
+      "params": {
+        "variant": "before"
+      },
+      "expect": {
+        "maxWritableX": 1,
+        "Xwrites": 1,
+        "timeouts": 0,
+        "staleWrites": 0
+      },
+      "phases": ["idleDispose", "interleaveReacquire", "commitAndDrain"],
+      "suite": "regression"
+    },
+    {
+      "id": "R04-during",
+      "group": "R04",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "销毁过程中",
+      "action": "在销毁过程中同时收到打开 X 与受限回写。",
+      "check": "最多一个可写实例。原结果只写一次，新请求不死锁。",
+      "params": {
+        "variant": "during"
+      },
+      "expect": {
+        "maxWritableX": 1,
+        "Xwrites": 1,
+        "timeouts": 0,
+        "staleWrites": 0
+      },
+      "phases": ["idleDispose", "interleaveReacquire", "commitAndDrain"],
+      "suite": "smoke"
+    },
+    {
+      "id": "R04-after",
+      "group": "R04",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "销毁完成后",
+      "action": "在销毁完成后同时收到打开 X 与受限回写。",
+      "check": "最多一个可写实例。原结果只写一次，新请求不死锁。",
+      "params": {
+        "variant": "after"
+      },
+      "expect": {
+        "maxWritableX": 1,
+        "Xwrites": 1,
+        "timeouts": 0,
+        "staleWrites": 0
+      },
+      "phases": ["idleDispose", "interleaveReacquire", "commitAndDrain"],
+      "suite": "regression"
+    },
+    {
+      "id": "R05-cold",
+      "group": "R05",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "冷读一致",
+      "action": "保存记录、引用、历史与回执，释放重建，再在独立进程读取。",
+      "check": "三次均与预设清单一致，不继承旧订阅或旧锁。",
+      "params": {
+        "variant": "cold"
+      },
+      "expect": {
+        "manifestMatches": 3,
+        "obsoleteLocks": 0,
+        "obsoleteSubscriptions": 0
+      },
+      "phases": ["save", "dispose", "coldRead", "restart", "compareManifest"],
+      "suite": "regression"
+    },
+    {
+      "id": "R06-normal",
+      "group": "R06",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "正常升级",
+      "action": "对旧格式合成项目执行正常升级，包含缺回执的历史任务。",
+      "check": "数据、引用、历史一致，原备份可恢复。无依据的任务不得重发。",
+      "params": {
+        "variant": "normal"
+      },
+      "expect": {
+        "preserved": true,
+        "reposts": 0,
+        "backupReadable": true
+      },
+      "phases": ["cloneLegacy", "migrate", "reopen", "compareManifest"],
+      "suite": "regression"
+    },
+    {
+      "id": "R06-interrupted",
+      "group": "R06",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "中断升级后重开",
+      "action": "对旧格式合成项目执行中断升级后重开，包含缺回执的历史任务。",
+      "check": "数据、引用、历史一致，原备份可恢复。无依据的任务不得重发。",
+      "params": {
+        "variant": "interrupted"
+      },
+      "expect": {
+        "preserved": true,
+        "reposts": 0,
+        "backupReadable": true
+      },
+      "phases": ["cloneLegacy", "migrate", "reopen", "compareManifest"],
+      "suite": "regression"
+    },
+    {
+      "id": "R06-twice",
+      "group": "R06",
+      "area": "运行实例",
+      "stage": "PR2",
+      "layer": "集成",
+      "title": "连续两次升级",
+      "action": "对旧格式合成项目执行连续两次升级，包含缺回执的历史任务。",
+      "check": "数据、引用、历史一致，原备份可恢复。无依据的任务不得重发。",
+      "params": {
+        "variant": "twice"
+      },
+      "expect": {
+        "preserved": true,
+        "reposts": 0,
+        "backupReadable": true
+      },
+      "phases": ["cloneLegacy", "migrate", "reopen", "compareManifest"],
+      "suite": "regression"
+    }
+  ]
+}

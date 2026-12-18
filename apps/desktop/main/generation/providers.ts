@@ -1,3 +1,8 @@
+import { JobLedger, validRequestId } from './job-ledger';
+import { JobAuthority, type JobOrigin } from './job-authority';
+import { referenceFormats } from '../../../../packages/shared/domain/canvas-node-snapshot';
+import { canvasNodeVersion } from '../canvas/canvas-node-version';
+import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
 import { hostMessage } from '../app/host-message';
 import { PromptIssue } from '../../../../packages/shared/media/prompt-issue';
 import { hostedReferenceMetadata } from './hosted-reference-metadata';
@@ -15,6 +20,7 @@ import { buildOpenkinoGenerationRequest } from './openkino-generation-request';
 import { requestOpenkinoQuote, type OpenkinoQuote } from './openkino-quote';
 import {
   canResumeCloudTask,
+  unresolvedCloudRequest,
   generationNotSubmittedError,
   LOCAL_GENERATION_RECOVERY_STAGE,
 } from '../../../../packages/shared/models/generation-submission';
@@ -228,6 +234,9 @@ export interface GenerationServiceOptions {
   /** Shared staged reference URL cache (defaults to an instance-scoped cache). */
   stagedMediaCache?: StagedMediaCache;
   openkinoSessionToken?: () => string | undefined;
+  /** Stable across token refreshes. Desktop supplies this even while signed
+   * out. A standalone transport without an account API owns a single profile. */
+  accountId?: () => string | undefined;
   pollIntervalMs?: number;
   maxPollMs?: number;
   /** Max consecutive transient polling errors before interrupting (default 6). */
@@ -235,7 +244,7 @@ export interface GenerationServiceOptions {
   /** Mock progress interval for local tests. */
   mockStepMs?: number;
   /** Synchronous current authority, checked inside the result commit queue. */
-  canApplyAgentResult?: (origin: CanvasAgentTaskOrigin) => boolean;
+  canApplyAgentResult?: (origin: CanvasAgentTaskOrigin, limitedGrant: boolean) => boolean;
   /** Optional privacy-safe telemetry sink for generation lifecycle events. */
   onTelemetry?: (event: string, properties: Record<string, string | number | boolean>) => void;
 }
@@ -263,6 +272,7 @@ export interface NativeGenerationRequest {
   };
   allowPaid: boolean;
   paidCredentialVersion?: number;
+  paymentCheck?: PaymentCheck;
   signal: AbortSignal;
   validateProject: (project: Project) => void;
 }
@@ -281,6 +291,11 @@ export class GenerationNotSubmittedError extends Error {
 }
 
 interface GenerationJob {
+  instance: string;
+  historyOnly?: boolean;
+  cancelRequested?: boolean;
+  cancellation?: Promise<void>;
+  stopRetrieval?: boolean;
   projectId: string;
   startedAt: number;
   controller: AbortController;
@@ -296,8 +311,10 @@ interface GenerationJob {
   inheritInputEdges: boolean;
   forceVariant?: boolean;
   referenceSignature?: string;
+  textVersion?: string;
   validateRequest?: () => void;
-  agentOrigin?: CanvasAgentTaskOrigin | null;
+  paymentCheck?: PaymentCheck;
+  agentOrigin?: JobOrigin | null;
   preparedVideo?: PreparedCanvasVideo;
 }
 
@@ -307,6 +324,7 @@ export interface PreparedCanvasVideoRequest {
   origin: CanvasAgentTaskOrigin;
   allowPaid: boolean;
   paidCredentialVersion?: number;
+  paymentCheck?: PaymentCheck;
   signal: AbortSignal;
   validateProject: (project: Project) => void;
 }
@@ -323,6 +341,7 @@ const generationSignature = (project: Project, nodeId: string) => {
     parentId: node?.parentId,
     locked: node?.locked,
     references: orderedReferences(project, nodeId),
+    ...referenceFormats(project, nodeId),
   });
 };
 const targetFingerprint = (project: Project, nodeId: string) =>
@@ -370,6 +389,34 @@ export class GenerationService {
 
   private jobs = new Map<string, GenerationJob>();
 
+  private readonly authority: JobAuthority;
+
+  private readonly ledger: JobLedger;
+
+  revokeAgentResults(sessionId: string | undefined, projectId: string, access: 'read' | 'none' = 'read') {
+    this.authority.revoke(projectId, sessionId);
+    // Losing the right to read is stronger than losing the right to bind.
+    // Preserve an in-flight acknowledgement first. Do not request remote
+    // cancellation or treat the end of an ordinary turn as revocation.
+    if (access === 'none') {
+      for (const job of this.jobs.values()) {
+        if (
+          !job.client ||
+          !job.agentOrigin ||
+          job.projectId !== projectId ||
+          (sessionId !== undefined && job.agentOrigin.sessionId !== sessionId)
+        )
+          continue;
+        job.stopRetrieval = true;
+        if (!job.submitting) job.controller.abort();
+      }
+    }
+  }
+
+  private sameInstance(projectId: string, task: GenerationTask) {
+    return !task.jobInstance || this.store.jobInstance(projectId) === task.jobInstance;
+  }
+
   private recoveryRevision?: number;
 
   private nextRecoveryScan = 0;
@@ -401,6 +448,8 @@ export class GenerationService {
     private readonly fixtureDirectory: string,
     private readonly options: GenerationServiceOptions = {},
   ) {
+    this.authority = new JobAuthority(store.root);
+    this.ledger = new JobLedger(store.root, options.accountId);
     this.stagedMediaCache = options.stagedMediaCache ?? new StagedMediaCache();
   }
 
@@ -415,9 +464,43 @@ export class GenerationService {
 
   private sessionRevision = 0;
 
+  private accountId?: string;
+
+  private principal(instance: string) {
+    const account = this.options.accountId?.();
+    // A session token authenticates a request, not a durable account.
+    // Only single-profile injected transports may omit the account API.
+    const standalone = !this.options.accountId && this.options.openkinoClientFactory;
+    if (!account && !standalone) return;
+    const identity = account ? ['account', account] : ['standalone'];
+    return createHash('sha256')
+      .update(JSON.stringify([instance, ...identity]))
+      .digest('hex');
+  }
+
+  canReadTask(task: GenerationTask): boolean {
+    if (!task.jobPrincipal) return true; // Pre-existing tasks have no local account binding.
+    return Boolean(
+      task.jobInstance &&
+      this.options.openkinoSessionToken?.() &&
+      task.jobPrincipal === this.principal(task.jobInstance),
+    );
+  }
+
+  projectForAccount(project: Project): Project {
+    const visible = project.tasks.filter(task => this.canReadTask(task));
+    return visible.length === project.tasks.length ? project : { ...project, tasks: visible };
+  }
+
+  private checkOwner(task: GenerationTask) {
+    if (!this.canReadTask(task)) throw Error('Task unavailable in the current account');
+  }
+
   paidCredentialVersion(): number {
     const token = this.options.openkinoSessionToken?.();
-    if (this.sessionToken !== token) {
+    const account = this.options.accountId?.();
+    if (this.sessionToken !== token || this.accountId !== account) {
+      this.accountId = account;
       this.sessionToken = token;
       this.sessionRevision++;
     }
@@ -612,6 +695,7 @@ export class GenerationService {
           signal: request.signal,
           allowPaid: request.allowPaid,
           paidCredentialVersion: request.paidCredentialVersion,
+          paymentCheck: request.paymentCheck,
           validateProject,
         },
         () => {
@@ -650,7 +734,7 @@ export class GenerationService {
   private async saveAgentOrigin(
     projectId: string,
     taskId: string,
-    origin: CanvasAgentTaskOrigin | null,
+    origin: JobOrigin | null,
     queuedChild?: GenerationTask,
   ) {
     // A replay must never change the owner of a previously admitted request.
@@ -687,7 +771,7 @@ export class GenerationService {
     }
   }
 
-  private async readAgentOrigin(projectId: string, taskId: string): Promise<CanvasAgentTaskOrigin | null | undefined> {
+  private async readAgentOrigin(projectId: string, taskId: string): Promise<JobOrigin | null | undefined> {
     try {
       const record = JSON.parse(await fs.readFile(this.originFile(projectId, taskId), 'utf8'));
       return record.projectId === projectId && record.taskId === taskId && this.validOrigin(record.origin, projectId)
@@ -699,11 +783,15 @@ export class GenerationService {
     }
   }
 
-  private canApplyAgentResult(origin: CanvasAgentTaskOrigin | null | undefined) {
+  private canApplyAgentResult(job: GenerationJob) {
+    if (job.historyOnly) return false;
+    const origin = job.agentOrigin;
     if (origin === undefined) return true;
     if (!origin) return false;
     try {
-      return this.options.canApplyAgentResult?.(origin) === true;
+      const limited = origin.writeGrant !== undefined;
+      if (limited && this.authority.stamp(origin, job.instance) !== origin.writeGrant) return false;
+      return this.options.canApplyAgentResult?.(origin, limited) === true;
     } catch {
       return false;
     }
@@ -776,6 +864,11 @@ export class GenerationService {
     if (credentialVersion !== this.paidCredentialVersion()) throw new Error('凭证已改变，请重新确认重试');
     const project = structuredClone(this.store.get(projectId));
     const original = project.tasks.find(t => t.id === taskId);
+    if (original) {
+      this.checkOwner(original);
+      if (!this.sameInstance(projectId, original)) throw Error('Project instance changed');
+      if (unresolvedCloudRequest(original)) throw Error('Check the original request before starting a new paid job');
+    }
     if (
       !original ||
       !['failed', 'interrupted'].includes(original.status) ||
@@ -845,10 +938,13 @@ export class GenerationService {
   async waitForTask(taskId: string, projectId: string): Promise<GenerationTask> {
     const job = this.jobs.get(taskId);
     if (job && job.projectId !== projectId) throw new Error('任务属于其他画布。');
+    const current = this.store.get(projectId).tasks.find(t => t.id === taskId);
+    if (current) this.checkOwner(current);
     if (job) await job.completion;
     await this.store.flush();
     const task = this.store.get(projectId).tasks.find(candidate => candidate.id === taskId);
     if (!task || ['running', 'queued'].includes(task.status)) throw new Error('任务尚未可靠保存终态。');
+    this.checkOwner(task);
     return structuredClone(task);
   }
 
@@ -924,13 +1020,48 @@ export class GenerationService {
     preparedVideo?: PreparedCanvasVideo,
   ): Promise<GenerationTask> {
     if (this.shuttingDown) throw new Error('应用正在关闭，不能启动新任务');
+    const revision = this.store.backgroundWrites.revision;
+    this.store.assertBackgroundWrite(revision);
     request?.signal.throwIfAborted();
     const project = request ? this.store.get(request.projectId) : this.store.current;
+    this.store.hasTurnWriter(project.id);
+    const instance = this.store.jobInstance(project.id);
+    let claim: GenerationTask | undefined;
     if (request) {
       request.validateProject(project);
       if (generationSignature(project, nodeId) !== generationSignature(request.baseline, nodeId))
         throw new Error('分组节点的原生请求快照已变化，请重新确认。');
-      if (this.store.all().some(p => p.tasks.some(task => task.id === request.taskId)))
+      const previous = project.tasks.find(task => task.id === request.taskId);
+      if (previous) this.checkOwner(previous);
+      if (
+        previous &&
+        request.canvasAgent &&
+        previous.config.provider === 'openkino' &&
+        previous.status === 'interrupted' &&
+        previous.jobPhase === 'awaiting_authorization' &&
+        previous.jobInstance === instance &&
+        (previous.jobWriteRevision ?? 'initial') === revision &&
+        previous.nodeId === nodeId &&
+        previous.targetFingerprint === targetFingerprint(project, nodeId) &&
+        !previous.providerRequestId &&
+        !previous.batchId &&
+        !this.jobs.has(previous.id) &&
+        request.canvasAgentOrigin &&
+        request.paymentCheck &&
+        !(await this.ledger.read(project.id, previous))
+      ) {
+        const origin = await this.readAgentOrigin(project.id, previous.id);
+        if (
+          origin?.sessionId === request.canvasAgentOrigin.sessionId &&
+          origin.writeGrant === this.authority.stamp(origin, instance)
+        )
+          claim = previous;
+      }
+      if (
+        [...this.store.readOnlyProjects()].some(p =>
+          p.tasks.some(t => t.id === request.taskId && !(claim && p.id === project.id)),
+        )
+      )
         throw new Error('分组子任务身份已存在，禁止重复提交。');
     }
     const node = project.nodes.find(n => n.id === nodeId);
@@ -1034,8 +1165,16 @@ export class GenerationService {
     if (node.kind === 'audio' && config.count !== 1) throw new Error('音频每次只能生成一条。');
     const inputIssue = generationPreflightIssue(node.kind, config, prompt, references, project.assets, promptDocument);
     if (inputIssue) throw new Error(inputIssue);
+    // Keep account-owned local jobs out of the next signed-in user's activity.
+    const jobPrincipal =
+      config.provider === 'openkino' || this.options.accountId?.() ? this.principal(instance) : undefined;
+    if (config.provider === 'openkino' && !jobPrincipal) throw Error('Account required for this request');
     const task: GenerationTask = {
       id: request?.taskId ?? randomUUID(),
+      jobInstance: instance,
+      ...(revision !== 'initial' ? { jobWriteRevision: revision } : {}),
+      ...(jobPrincipal ? { jobPrincipal } : {}),
+      ...(config.provider === 'openkino' ? { jobPhase: 'registered' as const } : {}),
       nodeId,
       kind: node.kind as 'image' | 'video' | 'audio' | 'text',
       prompt,
@@ -1049,9 +1188,9 @@ export class GenerationService {
           ...(config.inpaint ? [config.inpaint.sourceAssetId, config.inpaint.maskAssetId] : []),
         ]),
       ],
-      status: 'queued',
+      status: claim ? 'running' : 'queued',
       progress: 0,
-      createdAt: now,
+      createdAt: claim?.createdAt ?? now,
       updatedAt: now,
       resultAssetIds: [],
       ...(request?.retryOfTaskId ? { retryOfTaskId: request.retryOfTaskId } : {}),
@@ -1122,10 +1261,13 @@ export class GenerationService {
     assertCredentialUnchanged();
     const agentOrigin = request?.canvasAgent
       ? this.validOrigin(request.canvasAgentOrigin, project.id)
-        ? structuredClone(request.canvasAgentOrigin)
+        ? {
+            ...structuredClone(request.canvasAgentOrigin),
+            writeGrant: this.authority.stamp(request.canvasAgentOrigin, instance),
+          }
         : null
       : undefined;
-    if (request?.canvasAgent) await this.saveAgentOrigin(project.id, task.id, agentOrigin ?? null);
+    if (request?.canvasAgent && !claim) await this.saveAgentOrigin(project.id, task.id, agentOrigin ?? null);
     const createsTextResult = node.kind === 'text' && Boolean(node.text?.trim());
     let resultBaseline: CanvasNode | undefined;
     const videoBatch: {
@@ -1138,13 +1280,28 @@ export class GenerationService {
       createsTextResult || fanoutCount > 1
         ? this.store.updateDocument.bind(this.store)
         : this.store.update.bind(this.store);
-    await admit(project.id, p => {
+    const prepare = (p: Project) => {
+      assertCredentialUnchanged();
+      if (this.store.jobInstance(project.id) !== instance) throw Error('Project instance changed before admission');
       if (this.shuttingDown) throw new Error('应用正在关闭，不能启动新任务');
       request?.signal.throwIfAborted();
       request?.validateProject(p);
       if (request?.retryOfTaskId && p.tasks.some(existing => existing.retryOfTaskId === request.retryOfTaskId))
         throw new Error('此历史任务已有重试记录，请查看新任务；未重复提交付费请求');
-      if (p.tasks.some(existing => existing.id === task.id)) throw new Error('任务身份已存在，禁止重复提交。');
+      const previous = p.tasks.find(t => t.id === task.id);
+      if (
+        claim
+          ? !previous ||
+            previous.jobPrincipal !== task.jobPrincipal ||
+            previous.jobPhase !== 'awaiting_authorization' ||
+            previous.status !== 'interrupted' ||
+            previous.createdAt !== claim.createdAt ||
+            previous.providerRequestId ||
+            this.jobs.has(task.id) ||
+            fanoutCount !== 1
+          : Boolean(previous)
+      )
+        throw new Error('任务身份已存在，禁止重复提交。');
       if (
         p.tasks.some(
           t => (t.nodeId === nodeId || t.resultNodeId === nodeId) && ['running', 'queued'].includes(t.status),
@@ -1288,10 +1445,18 @@ export class GenerationService {
       });
       referenceSignature = JSON.stringify(orderedReferences(next, created.id));
       return next;
-    });
+    };
+    await this.store.withBackgroundWrites(project.id, revision, () => admit(project.id, prepare));
     const admittedSignature = snapshot ? undefined : generationSignature(this.store.get(project.id), node.id);
     const validateBeforeSubmit = () => {
+      this.store.assertBackgroundWrite(revision);
+      this.store.hasTurnWriter(project.id);
       assertCredentialUnchanged();
+      if (
+        this.store.jobInstance(project.id) !== instance ||
+        (agentOrigin?.writeGrant && agentOrigin.writeGrant !== this.authority.stamp(agentOrigin, instance))
+      )
+        throw Error('Generation authority expired before submission');
       const current = this.store.get(project.id);
       if (request) {
         request.validateProject(current);
@@ -1342,6 +1507,8 @@ export class GenerationService {
             request === undefined,
             agentOrigin,
             childPrepared,
+            false,
+            request?.paymentCheck,
           );
       }
       return videoBatch[0].task;
@@ -1368,6 +1535,8 @@ export class GenerationService {
       request === undefined,
       agentOrigin,
       preparedVideo,
+      false,
+      request?.paymentCheck,
     );
     return task;
   }
@@ -1388,13 +1557,21 @@ export class GenerationService {
     this.nextRecoveryScan = now + 60_000;
     for (const project of this.store.readOnlyProjects()) {
       for (const task of project.tasks) {
+        if (!this.canReadTask(task) || !this.sameInstance(project.id, task) || this.jobs.has(task.id)) continue;
         if (
-          task.autoRecoveryDisabled ||
-          !canResumeCloudTask(task) ||
-          this.jobs.has(task.id) ||
-          this.checkedTasks.has(task.id)
-        )
-          continue;
+          task.status === 'interrupted' &&
+          (task.jobPhase === 'submit_unknown' || task.jobPhase === 'awaiting_authorization') &&
+          !task.providerRequestId
+        ) {
+          try {
+            const recovered = await this.reconcileOriginal(project.id, task, revision);
+            if (!recovered) continue;
+          } catch (error) {
+            console.warn('Original request still unconfirmed', task.id, error);
+            continue;
+          }
+        } else if (!canResumeCloudTask(task)) continue;
+        if (task.autoRecoveryDisabled || this.jobs.has(task.id) || this.checkedTasks.has(task.id)) continue;
         if (this.recovering.size >= 3) {
           this.nextRecoveryScan = now;
           return;
@@ -1414,12 +1591,51 @@ export class GenerationService {
     }
   }
 
+  private async reconcileOriginal(projectId: string, task: GenerationTask, revision: number) {
+    const entry = await this.ledger.read(projectId, task);
+    if (!entry || this.shuttingDown || revision !== this.paidCredentialVersion()) return false;
+    const client = this.createOpenkinoClient(this.sessionToken!);
+    const handle = entry.requestId
+      ? { requestId: entry.requestId }
+      : await client.lookup?.(task.id, AbortSignal.timeout(15000));
+    if (!this.sameInstance(projectId, task) || this.shuttingDown || revision !== this.paidCredentialVersion())
+      return false;
+    if (!handle || !validRequestId(handle.requestId)) {
+      if (task.jobPhase !== 'submit_unknown') await this.updateTask(projectId, task.id, { jobPhase: 'submit_unknown' });
+      return false;
+    }
+    if (!entry.requestId) await this.ledger.record(projectId, task, handle.requestId);
+    if (!this.sameInstance(projectId, task) || revision !== this.paidCredentialVersion()) return false;
+    await this.updateTask(projectId, task.id, {
+      providerRequestId: handle.requestId,
+      jobPhase: entry.cancelPending ? 'cancel_pending' : 'accepted',
+    });
+    return true;
+  }
+
   /** Only retrieves an existing request. This method must never call submit(). */
   async resume(taskId: string, projectId = this.store.currentId, validate?: () => void): Promise<GenerationTask> {
     validate?.();
     if (this.shuttingDown) throw new Error('应用正在关闭，不能恢复任务');
     const project = this.store.get(projectId);
     const task = project.tasks.find(t => t.id === taskId);
+    if (task) this.checkOwner(task);
+    if (task && !this.sameInstance(projectId, task)) throw Error('This task belongs to an earlier project instance.');
+    const joining = () => {
+      const existing = this.jobs.get(taskId);
+      if (!existing || existing.projectId !== projectId || existing.instance !== this.store.jobInstance(projectId))
+        return;
+      const current = this.store.get(projectId).tasks.find(t => t.id === taskId);
+      if (
+        current?.config.provider === 'openkino' &&
+        current.providerRequestId &&
+        current.providerRequestId === existing.handle?.requestId
+      )
+        return current;
+      return undefined;
+    };
+    const active = joining();
+    if (active) return active;
     const isMissingLastFrameRecovery = Boolean(
       task &&
       task.config.provider === 'openkino' &&
@@ -1458,9 +1674,15 @@ export class GenerationService {
         task.config.model,
       );
     }
+    if (task.config.provider === 'openkino' && task.jobInstance && !(await this.ledger.read(projectId, task)))
+      throw Error('Original request evidence unavailable');
     const agentOrigin = await this.readAgentOrigin(projectId, task.id);
     if (this.shuttingDown) throw new Error('应用正在关闭，不能恢复任务');
     validate?.();
+    if (!this.sameInstance(projectId, task)) throw Error('This task belongs to an earlier project instance.');
+    this.checkOwner(task);
+    const concurrent = joining();
+    if (concurrent) return concurrent;
     const currentTask = this.store.get(projectId).tasks.find(candidate => candidate.id === taskId);
     const expectedStatus = isMissingLastFrameRecovery ? 'succeeded' : 'interrupted';
     if (
@@ -1534,11 +1756,14 @@ export class GenerationService {
     validateRequest?: () => void,
     forceVariant = false,
     inheritInputEdges = false,
-    agentOrigin?: CanvasAgentTaskOrigin | null,
+    agentOrigin?: JobOrigin | null,
     preparedVideo?: PreparedCanvasVideo,
     recoverLastFrameOnly = false,
+    paymentCheck?: PaymentCheck,
   ) {
+    if (!this.sameInstance(projectId, task)) throw Error('Project changed before generation');
     const job: GenerationJob = {
+      instance: this.store.jobInstance(projectId),
       projectId,
       startedAt: Date.now(),
       controller: new AbortController(),
@@ -1551,7 +1776,10 @@ export class GenerationService {
       inheritInputEdges,
       forceVariant,
       referenceSignature,
+      textVersion:
+        task.kind === 'text' && baseline ? canvasNodeVersion(this.store.get(projectId), baseline) : undefined,
       validateRequest,
+      paymentCheck,
       agentOrigin,
       preparedVideo,
     };
@@ -1567,7 +1795,11 @@ export class GenerationService {
         source: agentOrigin !== undefined ? 'agent' : 'manual',
       });
     }
-    const abort = () => job.controller.abort(parentSignal?.reason);
+    // A turn can stop the unsent request. Once POST starts, its reply and
+    // all later retrieval belong to the task, not the observer's signal.
+    const abort = () => {
+      if (!job.submitting && !job.handle) job.controller.abort(parentSignal?.reason);
+    };
     if (parentSignal?.aborted) abort();
     else parentSignal?.addEventListener('abort', abort, { once: true });
     this.jobs.set(task.id, job);
@@ -1585,27 +1817,10 @@ export class GenerationService {
   }
 
   private async updateTask(projectId: string, id: string, patch: Partial<GenerationTask>): Promise<void> {
-    await this.store.update(projectId, p => {
-      const old = p.tasks.find(t => t.id === id);
-      if (!old) throw new Error('任务记录丢失');
-      if (['succeeded', 'failed', 'cancelled'].includes(old.status)) return p;
-      // Skip no-op polling writes: avoids 100x SSD write amplification when status/progress/stage are unchanged.
-      const entries = Object.entries(patch) as [keyof GenerationTask, unknown][];
-      const changed = entries.some(([key, val]) => {
-        if (key === 'updatedAt') return false;
-        const prev = old[key];
-        if (Object.is(prev, val)) return false;
-        if (typeof prev === 'object' && typeof val === 'object' && prev !== null && val !== null) {
-          return JSON.stringify(prev) !== JSON.stringify(val);
-        }
-        return true;
-      });
-      if (!changed) return p;
-      return applyCommand(p, {
-        type: 'set_task',
-        task: { ...old, ...patch, updatedAt: new Date().toISOString() },
-      });
-    });
+    const job = this.jobs.get(id);
+    if (job && (job.projectId !== projectId || job.instance !== this.store.jobInstance(projectId)))
+      throw Error('Project changed before task update');
+    await this.store.recordTaskProgress(projectId, id, patch);
   }
 
   private async recordTerminalTask(projectId: string, id: string, patch: Partial<GenerationTask>): Promise<void> {
@@ -1624,13 +1839,51 @@ export class GenerationService {
     }
   }
 
+  /** Replace the originating turn's ambient write guard only for this
+   * one terminal transaction. A grant may be revoked while staging its
+   * primary file. Fall back to an archive-only transaction in that case. */
+  private async publishResult(job: GenerationJob, task: GenerationTask, build: (p: Project) => Project) {
+    const { projectId } = job;
+    let lost = false;
+    const commit = () =>
+      this.store.withTurnWrites(
+        projectId,
+        () => {
+          this.checkOwner(task);
+          if (this.store.jobInstance(projectId) !== job.instance)
+            throw Error('Project changed before result publication');
+          if (
+            !job.historyOnly &&
+            (!this.store.permitsBackgroundWrite(task.jobWriteRevision ?? 'initial') || !this.canApplyAgentResult(job))
+          ) {
+            lost = true;
+            throw Error('Generation result write grant expired');
+          }
+        },
+        () =>
+          this.store.updateDocument(projectId, p => {
+            const current = p.tasks.find(t => t.id === task.id);
+            if (!current || current.createdAt !== task.createdAt || !this.sameInstance(projectId, current))
+              throw Error('Generation was replaced');
+            return build(p);
+          }),
+      );
+    try {
+      return await commit();
+    } catch (error) {
+      if (!lost) throw error;
+      job.historyOnly = true;
+      return commit();
+    }
+  }
+
   private placeLastFrame(project: Project, task: GenerationTask, asset: MediaAsset, job: GenerationJob): Project {
     const live = project.nodes.find(node => node.id === (task.resultNodeId ?? task.nodeId));
     if (
       !live?.assetId ||
       !task.resultAssetIds.includes(live.assetId) ||
       hasLockedAncestor(project, live) ||
-      !this.canApplyAgentResult(job.agentOrigin)
+      !this.canApplyAgentResult(job)
     ) {
       return applyCommand(project, { type: 'save_to_library', assetId: asset.id });
     }
@@ -1667,6 +1920,7 @@ export class GenerationService {
     let temporary: string | undefined;
     let releaseLocalCliSlot: (() => void) | undefined;
     try {
+      this.checkOwner(task);
       if (job.recoverLastFrameOnly) {
         if (!job.client || !job.handle) throw new Error('尾帧补取缺少远端任务信息');
         const outputs = await job.client.result(job.handle, 'video', signal, { onlyRole: 'last-frame' });
@@ -1682,7 +1936,7 @@ export class GenerationService {
         const asset = await importAsset(file, this.store.assetDirectory, 'openkino');
         if (asset.kind !== 'image') throw new Error('补取的尾帧不是有效图片');
         lastFrames.push(asset);
-        await this.store.updateDocument(projectId, p => {
+        await this.publishResult(job, task, p => {
           const current = p.tasks.find(t => t.id === task.id);
           if (!current || current.status !== 'succeeded' || current.missingLastFrame !== true) return p;
           let next = applyCommand(p, {
@@ -1754,6 +2008,7 @@ export class GenerationService {
                   beforeSubmit: () => {
                     signal.throwIfAborted();
                     job.validateRequest?.();
+                    job.paymentCheck?.check();
                   },
                 });
           if (task.providerRequestId && saved.requestId !== task.providerRequestId)
@@ -1796,6 +2051,7 @@ export class GenerationService {
                   beforeSubmit: () => {
                     signal.throwIfAborted();
                     job.validateRequest?.();
+                    job.paymentCheck?.check();
                     if (
                       task.targetFingerprint !==
                       targetFingerprint(this.store.get(projectId), task.resultNodeId ?? task.nodeId)
@@ -1830,21 +2086,47 @@ export class GenerationService {
           await this.updateTask(projectId, task.id, { stage: generationStages.submitting });
           signal.throwIfAborted();
           job.validateRequest?.();
-          job.submitting = true;
+          // Transport setup can yield even after the upload. Refresh the quote
+          // after that last wait and validate again in the actual POST call.
+          const authorize = async () => {
+            if (job.paymentCheck) await job.paymentCheck.refresh();
+            signal.throwIfAborted();
+            job.validateRequest?.();
+          };
+          const beforeSend = () => {
+            signal.throwIfAborted();
+            job.validateRequest?.();
+            job.paymentCheck?.check();
+            job.submitting = true;
+          };
+          const transportChecks = job.client instanceof OpenkinoMediaClient;
+          if (!transportChecks) await authorize();
+          // Record the durable barrier in the job owner before transport
+          // handoff, even if a provider does not forward optional callbacks.
+          await this.ledger.seal(projectId, task);
+          await this.updateTask(projectId, task.id, { jobPhase: 'submit_unknown' });
+          signal.throwIfAborted();
+          job.validateRequest?.();
+          if (!transportChecks) beforeSend();
           // Exactly one POST, carrying task.id as Idempotency-Key. Do not auto-resubmit.
           job.handle = await job.client.submit(task.config.model, submitInput, signal, {
             idempotencyKey: task.id,
             alreadyPrepared: Boolean(job.client.prepare),
+            ...(transportChecks ? { authorize, beforeSend } : {}),
           });
           job.submitting = false;
+          await this.ledger.record(projectId, task, job.handle.requestId);
           if (job.handle.remoteCompleted) {
             job.remoteCompleted = true;
           }
           // Persist real platform request ID immediately for every cloud task so crashes/disconnects remain recoverable.
           await this.updateTask(projectId, task.id, {
             providerRequestId: job.handle.requestId,
+            jobPhase: 'accepted',
           });
           if (!job.remoteCompleted) this.notifyWalletChanged();
+          if (job.cancelRequested || job.stopRetrieval) job.controller.abort();
+          signal.throwIfAborted();
         }
         if (!job.remoteCompleted) {
           const deadline = Date.now() + (this.options.maxPollMs ?? 30 * 60_000);
@@ -1852,9 +2134,11 @@ export class GenerationService {
           let consecutiveTransientErrors = 0;
           for (;;) {
             if (signal.aborted) throw new Error('cancelled');
-            let status: { status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED' };
+            let status: { status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' };
             try {
+              this.checkOwner(task);
               status = await job.client.status(job.handle, signal);
+              this.checkOwner(task);
               consecutiveTransientErrors = 0;
             } catch (pollError) {
               if (!isTransientPollError(pollError, signal)) throw pollError;
@@ -1867,9 +2151,22 @@ export class GenerationService {
               await wait(backoffMs, signal);
               continue;
             }
+            if (status.status === 'CANCELLED') {
+              await this.recordTerminalTask(projectId, task.id, { status: 'cancelled', jobPhase: 'cancelled' });
+              return;
+            }
             if (status.status === 'COMPLETED') {
               job.remoteCompleted = true;
               break;
+            }
+            if (task.jobPhase === 'cancel_pending') {
+              await this.recordTerminalTask(projectId, task.id, {
+                status: 'interrupted',
+                jobPhase: 'cancel_pending',
+                error: 'Cancellation not yet confirmed.',
+              });
+              this.checkedTasks.delete(task.id);
+              return;
             }
             await this.updateTask(projectId, task.id, {
               progress: status.status === 'IN_QUEUE' ? 5 : 30,
@@ -1881,7 +2178,19 @@ export class GenerationService {
           }
         }
         await this.updateTask(projectId, task.id, { stage: generationStages.readingResult });
-        const outputs = await job.client.result(job.handle, task.kind as 'image' | 'video' | 'audio', signal);
+        this.checkOwner(task);
+        const saved = new Map<number, MediaAsset>();
+        const requestId = job.handle.requestId;
+        const outputs = await job.client.result(job.handle, task.kind as 'image' | 'video' | 'audio', signal, {
+          savedPrimary: async index => {
+            const asset = await this.ledger.asset(projectId, task, requestId, index, this.store.assetDirectory);
+            this.checkOwner(task);
+            if (!asset) return;
+            saved.set(index, asset);
+            return { url: asset.url, extension: path.extname(asset.path) };
+          },
+        });
+        this.checkOwner(task);
         const isLastFrame = (output: (typeof outputs)[number]) =>
           task.config.provider === 'openkino' &&
           task.kind === 'video' &&
@@ -1925,6 +2234,16 @@ export class GenerationService {
             : undefined;
           if (!/^\.(png|jpg|jpeg|webp|gif|avif|svg|mp4|mov|webm|mp3|wav|ogg|opus|pcm|m4a|flac)$/.test(output.extension))
             throw new Error('OpenKino 返回了不支持的媒体扩展名');
+          this.checkOwner(task);
+          const registered =
+            saved.get(index) ??
+            (await this.ledger.asset(projectId, task, job.handle.requestId, index, this.store.assetDirectory));
+          if (registered) {
+            if (audioMetadata) registered.audioMetadata = audioMetadata;
+            results.push(registered);
+            resultLabels.push(output.label);
+            continue;
+          }
           const file = path.join(temporary, `result-${index}${output.extension}`);
           await job.client.download(output, file, signal);
           if (signal.aborted) throw new Error('cancelled');
@@ -1939,6 +2258,9 @@ export class GenerationService {
             this.store.assetDirectory,
             'openkino',
             task.config.inpaint?.sourceAssetId,
+            task.jobInstance
+              ? (staged, asset) => this.ledger.stage(projectId, task, job.handle!.requestId, index, staged, asset)
+              : undefined,
           );
           if (audioMetadata) asset.audioMetadata = audioMetadata;
           results.push(asset);
@@ -2020,7 +2342,7 @@ export class GenerationService {
         await runMock();
       }
       if (signal.aborted) throw new Error('cancelled');
-      await this.store.updateDocument(projectId, p => {
+      await this.publishResult(job, task, p => {
         const current = p.tasks.find(t => t.id === task.id)!;
         if (signal.aborted) throw new Error('cancelled');
         if (current.status === 'cancelled') return p;
@@ -2036,7 +2358,7 @@ export class GenerationService {
           });
         const resultNodeIds: string[] = [];
         let detachedBatchResultId: string | undefined;
-        const finishTask = () => {
+        const finishTask = (writeConflict?: GenerationTask['writeConflict']) => {
           const finishedTask: GenerationTask = {
             ...current,
             ...(job.handle && !current.providerRequestId ? { providerRequestId: job.handle.requestId } : {}),
@@ -2048,11 +2370,16 @@ export class GenerationService {
               ? { resultNodeIds }
               : {}),
             ...(resultText === undefined ? {} : { resultText }),
+            ...(writeConflict ? { writeConflict } : {}),
             ...(missingLastFrameError ? { missingLastFrame: true, error: missingLastFrameError } : {}),
             status: 'succeeded',
+            ...(job.client ? { jobPhase: 'completed' as const } : {}),
+            ...(job.agentOrigin ? { agentDeliveryPending: true as const } : {}),
             progress: 100,
             updatedAt: new Date().toISOString(),
           };
+          // The live provider phase is no longer current once the result is durable.
+          delete finishedTask.stage;
           for (const frame of lastFrames) next = this.placeLastFrame(next, finishedTask, frame, job);
           if (!missingLastFrameError) {
             delete finishedTask.missingLastFrame;
@@ -2064,6 +2391,24 @@ export class GenerationService {
           });
         };
         const live = next.nodes.find(n => n.id === (task.resultNodeId ?? task.nodeId));
+        if (job.historyOnly)
+          return finishTask(
+            this.store.permitsBackgroundWrite(task.jobWriteRevision ?? 'initial')
+              ? 'VERSION_CONFLICT'
+              : 'BACKGROUND_PAUSED',
+          );
+        if (
+          job.agentOrigin !== undefined &&
+          live &&
+          !task.resultNodeId &&
+          task.targetFingerprint !== targetFingerprint(p, live.id)
+        )
+          return finishTask('VERSION_CONFLICT');
+        if (task.kind === 'text') {
+          if (live && this.store.hasActiveTextDraft(projectId, live.id)) return finishTask('DRAFT_CONFLICT');
+          if (!live || !job.textVersion || canvasNodeVersion(next, live) !== job.textVersion)
+            return finishTask('VERSION_CONFLICT');
+        }
         const fillMediaSlot = (node: CanvasNode, asset: MediaAsset) => {
           const patch = { assetId: asset.id, ...imageNodeFit(node, asset) };
           return applyCommand(next, {
@@ -2166,7 +2511,7 @@ export class GenerationService {
         }
         // A late result never clobbers an intervening user edit or replacement.
         if (
-          this.canApplyAgentResult(job.agentOrigin) &&
+          this.canApplyAgentResult(job) &&
           baseline &&
           live &&
           !hasLockedAncestor(next, live) &&
@@ -2271,7 +2616,11 @@ export class GenerationService {
             }
           }
         }
-        return finishTask();
+        return finishTask(
+          task.kind === 'text' || (job.agentOrigin !== undefined && !resultNodeIds.length)
+            ? 'VERSION_CONFLICT'
+            : undefined,
+        );
       });
       if (missingLastFrameError) this.checkedTasks.delete(task.id);
       try {
@@ -2368,11 +2717,27 @@ export class GenerationService {
             error.code === CONTENT_REJECTED ||
             error.code === 'UPLOAD' ||
             (!job.handle && error.code === 'HTTP_422'));
-        const recoverable = !uploadFailed && !authoritativeFailure && (Boolean(job.handle) || uncertain || shutdown);
+        const cancelPending =
+          (job.cancelRequested || task.jobPhase === 'cancel_pending') && Boolean(job.handle) && !job.remoteCompleted;
+        const recoverable =
+          cancelPending || (!uploadFailed && !authoritativeFailure && (Boolean(job.handle) || uncertain || shutdown));
         await this.recordTerminalTask(projectId, task.id, {
           status: recoverable ? 'interrupted' : signal.aborted ? 'cancelled' : 'failed',
-          ...(signal.aborted && !shutdown ? { autoRecoveryDisabled: true } : {}),
-          error: `${explanation}${job.handle ? ` 请求 ID：${job.handle.requestId}` : ''}`,
+          jobPhase: cancelPending
+            ? 'cancel_pending'
+            : recoverable
+              ? job.handle
+                ? 'accepted'
+                : uncertain
+                  ? 'submit_unknown'
+                  : 'awaiting_authorization'
+              : signal.aborted
+                ? 'cancelled'
+                : 'failed',
+          ...(signal.aborted && !shutdown ? { autoRecoveryDisabled: !(cancelPending && job.client.cancel) } : {}),
+          error: cancelPending
+            ? 'Cancellation not yet confirmed. Check the original request.'
+            : `${explanation}${job.handle ? ` 请求 ID：${job.handle.requestId}` : ''}`,
           ...(job.handle ? { providerRequestId: job.handle.requestId } : {}),
         });
         return;
@@ -2389,9 +2754,7 @@ export class GenerationService {
       releaseLocalCliSlot?.();
       if (task.config.provider === 'openkino') this.notifyWalletChanged();
       if (task.batchId)
-        await this.finishImageBatch(projectId, task.batchId).catch(error =>
-          console.warn('Image batch stacking failed', error),
-        );
+        await this.finishImageBatch(job, task).catch(error => console.warn('Image batch stacking failed', error));
       if (temporary) await fs.rm(temporary, { recursive: true, force: true }).catch(() => undefined);
       // Failed or cancelled partial downloads are not project assets. Remove only these owned files.
       const persisted = this.store.get(projectId).assets;
@@ -2402,8 +2765,10 @@ export class GenerationService {
     }
   }
 
-  private async finishImageBatch(projectId: string, batchId: string): Promise<void> {
-    await this.store.updateDocument(projectId, p => {
+  private async finishImageBatch(job: GenerationJob, task: GenerationTask): Promise<void> {
+    const batchId = task.batchId;
+    await this.publishResult(job, task, p => {
+      if (job.historyOnly) return p;
       const batch = p.tasks.filter(t => t.batchId === batchId);
       if (batch.length < 2 || batch.some(t => !['succeeded', 'failed', 'cancelled', 'interrupted'].includes(t.status)))
         return p;
@@ -2446,13 +2811,69 @@ export class GenerationService {
     return new Set(this.jobs.keys());
   }
 
+  canCancelTask(projectId: string, task: GenerationTask) {
+    const job = this.jobs.get(task.id);
+    return (
+      !!job &&
+      job.projectId === projectId &&
+      job.instance === this.store.jobInstance(projectId) &&
+      !job.cancelRequested &&
+      !job.controller.signal.aborted &&
+      (task.status === 'running' || task.status === 'queued') &&
+      this.canReadTask(task)
+    );
+  }
+
   async cancel(taskId: string, projectId?: string): Promise<void> {
     const job = this.jobs.get(taskId);
     if (!job) return;
     if (projectId !== undefined && job.projectId !== projectId) throw new Error('任务属于其他画布，未取消。');
-    job.controller.abort();
-    // Let run() persist a submit response that races with cancellation before finalizing status.
+    const task = this.store.get(job.projectId).tasks.find(t => t.id === taskId);
+    if (!task || job.instance !== this.store.jobInstance(job.projectId))
+      throw Error('Task unavailable in this project');
+    this.checkOwner(task);
+    if (job.cancellation) return job.cancellation;
+    job.cancelRequested = true;
+    // Do not turn a POST whose acknowledgement is in flight into a false
+    // pre-submit cancellation. The worker checks this flag on receipt.
+    if (!job.submitting) job.controller.abort();
+    job.cancellation = this.cancelOriginal(taskId, job);
+    return job.cancellation;
+  }
+
+  private async cancelOriginal(taskId: string, job: GenerationJob) {
     await job.completion;
+    if (!job.client?.cancel || !job.handle || job.remoteCompleted || this.shuttingDown) return;
+    const { projectId, handle } = job;
+    const current = () => this.store.jobInstance(projectId) === job.instance;
+    if (!current()) return;
+    const task = this.store.get(projectId).tasks.find(t => t.id === taskId);
+    if (
+      !task ||
+      task.status !== 'interrupted' ||
+      task.jobPhase !== 'cancel_pending' ||
+      task.providerRequestId !== handle.requestId
+    )
+      return;
+    const revision = this.paidCredentialVersion();
+    const entry = await this.ledger.read(projectId, task);
+    if (!entry || entry.cancelPending || !current() || !this.canReadTask(task)) return;
+    await this.ledger.record(projectId, task, handle.requestId, true);
+    const validate = () => {
+      if (this.shuttingDown || !current() || revision !== this.paidCredentialVersion())
+        throw Error('Original account or project changed');
+    };
+    validate();
+    // The acknowledgement can be lost or race completion. Always retrieve
+    // the original status, including when the cancel request throws.
+    try {
+      await job.client.cancel(handle, AbortSignal.timeout(15000));
+    } catch {
+      /* remains pending */
+    }
+    validate();
+    await this.resume(taskId, projectId, validate);
+    await this.waitForTask(taskId, projectId);
   }
 
   async dispose(): Promise<void> {

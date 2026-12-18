@@ -1,11 +1,31 @@
 // Launch the production bundle in a disposable profile without contacting providers or local CLIs.
+require('../project-isolation/fixture-network.cjs');
 const { app, BrowserWindow, ipcMain, net, safeStorage } = require('electron');
 const path = require('node:path');
 const { readFileSync, writeFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 const root = process.env.STUDIO_DATA_DIR;
 app.setAppPath(process.cwd());
+assert.ok(path.isAbsolute(root) && !app.isPackaged);
+assert.equal(process.env.OPENKINO_E2E_SESSION_FILE, path.join(root, 'session.json'));
+assert.equal(
+  JSON.parse(readFileSync(process.env.OPENKINO_E2E_SESSION_FILE, 'utf8')).access_token,
+  'offline-test-token',
+);
+assert.equal(root, process.env.HOME);
+assert.equal(root, process.env.TMPDIR);
+assert.equal(require('node:fs').realpathSync(root), root);
+if (process.env.OPENKINO_TEST_NAVIGATION !== '1') app.setActivationPolicy?.('prohibited');
 app.setPath('appData', root);
+const lock = app.requestSingleInstanceLock.bind(app);
+app.requestSingleInstanceLock = (...args) => {
+  // Fail before Chromium can forward a launch to any other profile.
+  assert.equal(app.getPath('userData'), path.join(root, 'electron'));
+  return lock(...args);
+};
+process.env.OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER = '1';
+require('electron').Notification.isSupported = () => false;
+
 app.focus = app.show = BrowserWindow.prototype.focus = BrowserWindow.prototype.moveTop = () => {};
 BrowserWindow.prototype.show = BrowserWindow.prototype.showInactive;
 safeStorage.isEncryptionAvailable = () => false;
@@ -27,8 +47,17 @@ require('electron').dialog.showMessageBox = async (_, options) => {
   writeFileSync(path.join(root, 'mock-confirmation.json'), JSON.stringify({ options, mockResponse: 1 }));
   return { response: 1 };
 };
+const request = globalThis.fetch;
 net.fetch = globalThis.fetch = async (url, init) => {
-  switch (new URL(url).pathname) {
+  const target = new URL(url);
+  if (
+    target.hostname === '127.0.0.1' &&
+    target.origin === globalThis.routing?.studioOrigin &&
+    target.pathname.startsWith('/api/projects')
+  ) {
+    return request(url, { ...init, redirect: 'error' });
+  }
+  switch (target.pathname) {
     case '/api/auth/get-session':
       return Response.json({ user: { id: 'local-test', email: 'test@example.invalid' } });
     case '/api/account/wallet':
@@ -79,4 +108,11 @@ ipcMain.handle = (channel, handler) =>
     if (channel === 'agent:invoke' && request.method === 'agentDefaults' && request.source !== 'cloud') return {};
     return handler(event, ...args);
   });
-require(path.resolve('dist-electron/main.cjs'));
+if (process.env.OPENKINO_TEST_NAVIGATION === '1') {
+  try {
+    require('../project-isolation/desktop-host.cjs');
+  } catch (error) {
+    console.error(error);
+    app.exit(1);
+  }
+} else require(path.resolve('dist-electron/main.cjs'));

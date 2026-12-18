@@ -14,6 +14,7 @@ import { CallToolRequestSchema, ElicitRequestSchema, ListToolsRequestSchema } fr
 import { ControlError, controlProfile, manageClients, pruneClients, selectedClients } from './canvas-control-setup.mjs';
 
 import { summarizeTools, discoverTools } from './canvas-tool-discovery.mjs';
+import { callDesktopTool } from './safe-target.mjs';
 import { actionHelp, compactToolResult } from './canvas-action-help.mjs';
 import { createImageOutput } from './canvas-image-output.mjs';
 import { agentClientId, hostAgentProcess, knownAgentName } from './canvas-agent-identity.mjs';
@@ -185,7 +186,7 @@ export async function waitForTasks(
         ownsBinding = true;
       } finally {
         await Promise.allSettled(
-          candidates.filter(id => id !== retained).map(id => call('target_project', { bindingId: id }, 3000)),
+          candidates.filter(id => id !== retained).map(id => call('desktop_release', { bindingId: id }, 3000)),
         );
       }
     } else {
@@ -285,7 +286,7 @@ export async function waitForTasks(
       .join('\n');
     return { exitCode: rewake ? 2 : 0, summary, tasks: results };
   } finally {
-    if (ownsBinding) await call('target_project', { bindingId }, 3000).catch(() => {});
+    if (ownsBinding) await call('desktop_release', { bindingId }, 3000).catch(() => {});
   }
 }
 
@@ -463,7 +464,8 @@ async function main() {
 
 Fast path (CLI needs no setup or MCP registration):
   1. windows --compact
-  2. call target_project --compact '{"windowId":1,"projectId":"EXACT_ID_FROM_WINDOWS","access":"read"}'
+  2. Match both IDs. Navigation defaults to none. Only pass navigation=show or focus if explicitly requested.
+     call target_project --compact '{"windowId":1,"projectId":"EXACT_ID_FROM_WINDOWS","access":"read"}'
      BOTH IDs required. Use access=edit only for user-requested edits.
      Reuse returned bindingId/clientId.
   3. tools --search "整理"    Find tools by Chinese/English keywords
@@ -867,7 +869,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
       const reported = server.getClientVersion()?.name,
         clientName = request.params.arguments?.clientName ?? knownAgentName(reported) ?? reported;
       const params =
-        request.params.name === 'target_project'
+        request.params.name === 'target_project' && !request.params.arguments?.bindingId
           ? {
               ...request.params,
               arguments: {
@@ -879,10 +881,10 @@ MCP stdout is reserved exclusively for protocol messages.`);
           : request.params;
       try {
         const result = await withSession(client =>
-          client.callTool(params, undefined, { timeout: 600_000, signal: extra.signal }),
+          callDesktopTool(client, params, { timeout: 600_000, signal: extra.signal }),
         );
         // Remember what this session bound so it can unbind when the Agent exits.
-        if (request.params.name === 'target_project' && !result.isError) {
+        if (request.params.name === 'target_project' && !params.arguments?.bindingId && !result.isError) {
           try {
             const id = JSON.parse(result.content.find(c => c.type === 'text').text).bindingId;
             if (typeof id === 'string') opened.add(id);
@@ -1007,7 +1009,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
     // `call target_project` from the same Agent reuse its binding.
     const host = name === 'target_project' ? hostAgentProcess() : undefined;
     const toolArgs =
-      name === 'target_project'
+      name === 'target_project' && !parsed.bindingId
         ? {
             ...parsed,
             clientId: parsed.clientId ?? clientId ?? agentClientId(host) ?? randomUUID(),
@@ -1017,7 +1019,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
     const imageOutput = imagesDirectory === undefined ? undefined : await createImageOutput(imagesDirectory);
     try {
       const params = { name, arguments: toolArgs };
-      result = await withClient(client => client.callTool(params, undefined, { timeout: 600_000 }));
+      result = await withClient(client => callDesktopTool(client, params, { timeout: 600_000 }));
       if (imageOutput) result = await imageOutput.save(result);
     } finally {
       await imageOutput?.close();

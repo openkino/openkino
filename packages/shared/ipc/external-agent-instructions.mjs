@@ -29,6 +29,7 @@ export function formatExternalAgentInstructions(launcher, root, desktopNumber, p
    - 绑定查看：\`call target_project --compact\` 传入 \`{"windowId":<windowId>,"projectId":"<projectId>","access":"read","clientName":"Your Agent"}\`（Windows 终端可先写 JSON 文件再用 \`--input <file>\`，避免引号被破坏），再调 \`canvas_get_context\`（传入返回的 \`bindingId\`）。
 
 使用规则：
+- 默认不切窗。旧服务仅用匹配的 windowId 与 projectId，无匹配时暂停。确认 list_projects 支持 targetProjectNavigation 后，只有用户明确要求打开时才传 navigation="show"（不聚焦）或 "focus"。后台查询用原 bindingId，不要重新请求编辑。
 - 复用同一个 \`clientId\` 和 \`bindingId\`；仅在用户要求修改时，再改用 \`access: "edit"\` 重连。
 - 按需用 \`tools --summary\` / \`tools --name TOOL\` 查工具参数，或运行 \`doctor${setupArgs}\` 诊断并查看内置指南。
 - 写入结果不确定或查生成进度时，用原 \`operationId\` / \`taskId\` 调 \`track_progress\`，切勿自动重发。
@@ -51,6 +52,7 @@ How to connect:
    - Bind:     \`call target_project --compact\` with \`{"windowId":<windowId>,"projectId":"<projectId>","access":"read","clientName":"Your Agent"}\` (on Windows shells, pass \`--input <json-file>\` if inline JSON quoting fails), then call \`canvas_get_context\` with the returned \`bindingId\`.
 
 Rules:
+- Navigation defaults to none. On older servers require a matching windowId and projectId or pause. Check list_projects for targetProjectNavigation before using navigation="show" (without focus) or "focus" at the user's explicit request. Use the original bindingId for background status.
 - Reuse \`clientId\` and \`bindingId\`. Switch to \`access: "edit"\` only when the user asks to edit.
 - Discover tools on demand with \`tools --summary\` / \`tools --name TOOL\`, or run \`doctor${setupArgs}\` for diagnostics and the bundled guide.
 - Check uncertain writes or generation tasks with \`track_progress\` using the original \`operationId\` / \`taskId\`; never resubmit automatically.

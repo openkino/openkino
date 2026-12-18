@@ -45,6 +45,7 @@ import {
 } from 'electron';
 import path from 'node:path';
 import { bundledSkillFiles, syncSkills, userSkillRoots } from './agent/skill-install';
+import { writeControlFile } from './agent/control-file';
 import {
   installExternalAgentLauncher,
   externalAgentInstructions,
@@ -91,6 +92,8 @@ import { attachWindowBounds, initialWindowBounds } from './app/window-bounds';
 import { CanvasAgentTools } from './agent/canvas-agent-tools';
 import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
 import { ChatWindows } from './agent/chat-windows';
+import { ProjectTurn, routeTurnTools } from './agent/project-turn';
+import { ProjectActivityCenter } from './agent/project-activity';
 import { AgentIpcHub, createAgentChatService } from './agent/ipc-hub';
 import { TurnWebhookSettings, createTurnWebhookNotifier } from './agent/turn-webhook';
 import { ExternalApprovalSettings } from './agent/external-approvals';
@@ -187,7 +190,7 @@ import { codexVersion, resolveCodexExecutable } from './agent/codex-executable';
 import { resolveClaudeExecutable } from './agent/claude-launch';
 import { configureAntigravityResource, resolveAntigravityExecutable } from './agent/antigravity-executable';
 import { ExportDirectories } from './app/export-directories';
-import { canvasNodeVersion } from './canvas/canvas-node-version';
+import { canvasNodeVersion, canvasNodeAncestors } from './canvas/canvas-node-version';
 import { localAsrModels } from './media/local-asr-model';
 import { RuntimeResources } from './app/runtime-resources';
 import { configureImageUpscaleResources } from './media/image-upscale';
@@ -253,6 +256,8 @@ import {
   normalizeCookieImportTargetUrl,
 } from './agent/browser-cookie-import';
 import type { EmbeddedBrowserCredentials } from './agent/agent-browser';
+import { recoverPublishedExports } from './editor/timeline-export';
+import { recoverTimelineCommits } from './editor/timeline-commit';
 import { EditNodes } from './editor/edit-nodes';
 import type { VideoEditorToolHost } from './editor/video-editor-tool';
 import { isEditNode } from '../../../packages/shared/domain/edit-node';
@@ -298,6 +303,7 @@ import { CloudAutoSync } from './platform/cloud-auto-sync';
 import { ShareService } from './canvas/canvas-share';
 import { CloudCommands } from './platform/cloud-commands';
 import type {
+  TextDraftRequest,
   BrowserBatchImportInput,
   BrowserImportInput,
   BrowserImportScanInput,
@@ -474,6 +480,13 @@ const directorContexts = new Map<
 >();
 installIpcMirror();
 const windows = new Map<BrowserWindow, { currentId: string; desktopId: string }>();
+
+function registerProjectWindow(win: BrowserWindow, currentId: string, desktopId: string) {
+  const selection = { currentId, desktopId };
+  windows.set(win, selection);
+  win.once('closed', store.runtimes.attachWindow(selection));
+}
+
 /** Hidden stand-ins for browser tabs of the canvas (see canvas-web-session.ts); never shown, never the "last window". */
 const webShadows = new Set<BrowserWindow>();
 /** Edit node a desktop window has open or was asked to open, by desktop and project; a browser tab of that canvas reads it on load. */
@@ -502,8 +515,10 @@ function desktopSnapshot(target: BrowserWindow, projects = store.desktopSummarie
           projectId,
           projectName: project?.name ?? '项目不可用',
           windowId: live?.[0].id,
-          agentCount: bindings.filter(binding => binding.windowId === live?.[0].id && !isEventWaiterBinding(binding))
-            .length,
+          agentCount: bindings.filter(
+            binding =>
+              binding.windowId === live?.[0].id && binding.projectId === projectId && !isEventWaiterBinding(binding),
+          ).length,
           taskCount: project?.taskCount ?? 0,
         };
       })
@@ -1098,7 +1113,10 @@ function register(name: string, handler: (...args: any[]) => unknown): void {
     return windowContext.run(target, () =>
       store.withSelection(selection, () =>
         nativeOperations.run(name, () => {
-          const result = handler(...args);
+          const generation = name === 'generate' || name === 'generateVariant' || name === 'retryTask';
+          const result = generation
+            ? store.withBackgroundWrites(selection.currentId, store.backgroundWrites.revision, () => handler(...args))
+            : handler(...args);
           // Only these handlers change the window's selected project. Preserve
           // other handlers' synchronous errors/results and recovery's shared Promise.
           if (webShadows.has(target) || !['selectProject', 'newProject', 'openProject'].includes(name)) return result;
@@ -1283,7 +1301,7 @@ async function createWebShadowWindow(projectId: string): Promise<BrowserWindow> 
   });
   await shadow.loadURL('about:blank');
   webShadows.add(shadow);
-  windows.set(shadow, { currentId: projectId, desktopId });
+  registerProjectWindow(shadow, projectId, desktopId);
   shadow.once('closed', () => {
     webShadows.delete(shadow);
     windows.delete(shadow);
@@ -1309,7 +1327,8 @@ async function switchMainProject(win: BrowserWindow, open: (validate: () => void
           validate();
           const project = await open(validate);
           await syncDesktopProject(selection);
-          if (selection.currentId === project.id) win.webContents.send('studio:project', project, { showCanvas: true });
+          if (selection.currentId === project.id)
+            win.webContents.send('studio:project', jobs.projectForAccount(project), { showCanvas: true });
         } finally {
           if (!win.isDestroyed() && !closeInProgress) win.webContents.send('studio:close-cancelled');
         }
@@ -1322,14 +1341,19 @@ let creatingMainWindow: Promise<BrowserWindow> | undefined;
 
 async function ensureMainWindow(
   projectId = store.currentId,
-  options: { deferRenderer?: boolean; background?: boolean } = {},
+  options: { deferRenderer?: boolean; background?: boolean; signal?: AbortSignal } = {},
 ): Promise<BrowserWindow> {
   store.snapshot(projectId);
   if (creatingMainWindow) await creatingMainWindow;
+  options.signal?.throwIfAborted();
   const existing = primaryWindow;
   if (existing) {
     if (windows.get(existing)!.currentId !== projectId)
-      await switchMainProject(existing, () => store.select(projectId));
+      await switchMainProject(existing, validate => {
+        validate();
+        options.signal?.throwIfAborted();
+        return store.select(projectId);
+      });
     if (!options.background && !hiddenAcceptance) {
       if (existing.isMinimized()) existing.restore();
       existing.show();
@@ -1388,7 +1412,7 @@ async function createStudioWindowForProject(
       // false setting on the host can also leave the macOS Agent surface stale.
       // Agent execution and file persistence remain owned by the main process.
       backgroundThrottling: true,
-      additionalArguments: [`--studio-desktop-id=${desktop.id}`],
+      additionalArguments: [`--studio-desktop-id=${desktop.id}`, '--studio-project-activity'],
     },
   });
   (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, (guest, { projectId, nodeId }) => {
@@ -1462,7 +1486,7 @@ async function createStudioWindowForProject(
   target.webContents.on('did-finish-load', publishDesktops);
   target.webContents.on('will-navigate', event => event.preventDefault());
 
-  windows.set(target, { currentId: projectId, desktopId: desktop.id });
+  registerProjectWindow(target, projectId, desktop.id);
   publishDesktops();
   primaryWindow ??= target;
   const coordinator = new CloseCoordinator({
@@ -1589,6 +1613,8 @@ async function initialize(): Promise<void> {
       runtimeRoot: asrRuntimeRoot,
     }),
   );
+  await recoverTimelineCommits(store);
+  await recoverPublishedExports(store);
   await canvasTranscriptions.recoverInterrupted();
   const editMediaChanged = ({ projectId, nodeId }: { projectId: string; nodeId: string }) => {
     for (const [target, selection] of windows)
@@ -1657,8 +1683,13 @@ async function initialize(): Promise<void> {
   await externalApprovals.load();
   register('externalApprovals:get', () => externalApprovals.get());
   register('externalApprovals:save', (input: unknown) => externalApprovals.save(input));
+  // Session callbacks can run during platform.load(), before the job
+  // service and the activity center have been constructed.
+  let activity: ProjectActivityCenter | undefined = undefined;
   agentChatService = createAgentChatService({
+    onActivity: event => activity?.change(event),
     chats: agentChatStore,
+    receiptDirectory: path.join(root, 'agent', 'turn-receipts'),
     externalApprovalPolicy: () => externalApprovals.get(),
     currentProjectId: () => store.currentId,
     defaultAgent: () => resolveDefaultAgentSelection(settings.get()),
@@ -1740,14 +1771,32 @@ async function initialize(): Promise<void> {
         shown = count;
       };
     })(),
-    turnContext: async (projectId, references, chatId) => {
-      const connection = await prepareInternalCanvasConnection(projectId, chatId);
+    onTurnAccessRevoked: ({ turnId, projectId }, access) =>
+      jobs.revokeAgentResults(`internal-edit-${projectId}-${turnId}`, projectId, access),
+    openProjectTurn: identity => {
+      const owner = windowContext.getStore() ?? primaryWindow;
+      return new ProjectTurn(store.runtimes, identity, () => {
+        const selection = owner && !owner.isDestroyed() && windows.get(owner);
+        return selection && selection.currentId === identity.projectId
+          ? store.withSelection(selection, () => store.navigationToken)
+          : undefined;
+      });
+    },
+    turnContext: async (projectId, references, chatId, grant) => {
+      // Panel warmups are not turns. They may discover adapter options,
+      // but never install a project endpoint or a connector capability.
+      const connection = grant ? await prepareInternalCanvasConnection(grant) : undefined;
       // References come only from explicit @ mentions; the canvas selection is never attached.
       // The edit node open in this window travels with each turn, read from the host at send time.
-      const owner = windowContext.getStore();
-      const editorState = owner ? await currentEditorState(owner) : undefined;
+      const owner = grant?.windowAvailable() ? windowContext.getStore() : undefined;
+      const editor = owner ? await currentEditorState(owner) : undefined;
+      grant?.assert();
       // So is the node the user has open over the canvas: "this one" in the message most likely means it.
-      const viewingNodeId = owner ? await viewedCanvasNode!(owner, projectId) : undefined;
+      const viewed = owner && grant?.windowAvailable() ? await viewedCanvasNode!(owner, projectId) : undefined;
+      grant?.assert();
+      const currentWindow = grant?.windowAvailable();
+      const editorState = currentWindow ? editor : undefined;
+      const viewingNodeId = currentWindow ? viewed : undefined;
       const canvas = buildTurnContext({
         selection: { nodeIds: [] },
         viewingNodeId,
@@ -1755,7 +1804,7 @@ async function initialize(): Promise<void> {
         project: store.get(projectId),
       });
       const cwd = path.join(root, 'agent', 'projects', projectId);
-      const mcpServers = await connectors.sessionServers(chatId);
+      const mcpServers = grant ? await connectors.sessionServers(grant) : [];
       const services = mcpServers
         .map(server => `${CONNECTORS.find(item => item.id === server.name)!.name} as mcp__${server.name}__*`)
         .join(', ');
@@ -1771,8 +1820,7 @@ async function initialize(): Promise<void> {
         binDirectories: bundledMediaBinDirectories(),
         node: await localNodeRuntime(cwd),
         readDirectories: ['assets', 'pop', 'source-frames'].map(name => path.join(root, name)),
-        mcpUrl: connection.url,
-        mcpToken: connection.token,
+        ...(connection ? { mcpUrl: connection.url, mcpToken: connection.token } : {}),
         appRoot: app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
         codexHome: path.join(root, 'agent', 'codex-home'),
       };
@@ -1808,6 +1856,8 @@ async function initialize(): Promise<void> {
     const selection = target && windows.get(target);
     if (!target || !selection || event.senderFrame !== target.webContents.mainFrame)
       throw new Error('不受信任的 Agent IPC 来源');
+    if (request?.method === 'resolveApproval' && !agentChatService.ownsActiveTurn(selection.currentId, request.chatId))
+      throw new Error('This approval belongs to another project or an expired turn.');
     if (request?.method === 'pickElicitationFiles' && request.uploadedPaths !== undefined) {
       const ownsUpload = webUploadOwners.get(target);
       const files: unknown = request.uploadedPaths;
@@ -1872,7 +1922,11 @@ async function initialize(): Promise<void> {
   const imagePreviews = new CanvasImagePreviews(store.assetDirectory);
   const videoPlayback = new VideoPlaybackRenditions(path.join(dataRoot, 'cache', 'video-playback'));
   const library = new LibraryService(store);
-  const history = new HistoryService(store, () => language.read().locale);
+  const history = new HistoryService(
+    store,
+    () => language.read().locale,
+    task => jobs.canReadTask(task),
+  );
   const downloads = new DesktopDownloads(store, {
     choosePath: async suggestedName => {
       const result = await showSaveDialog(getWindow(), {
@@ -1936,11 +1990,24 @@ async function initialize(): Promise<void> {
     if (!(await nonVideoAuthorization.ensure(confirm))) throw generationNotSubmittedError('已取消非视频 AI 授权');
   };
   let platformLoginWindow: BrowserWindow | undefined;
+  let visibleAccount: string | undefined;
+  let accountEpoch = 0;
   const publishPlatformAccount = () => {
+    const accountChanged = platform.userId !== visibleAccount;
+    if (accountChanged) {
+      accountEpoch++;
+      activity?.reset();
+      agentChatService.revokeAccountTurns();
+    }
+    visibleAccount = platform.userId;
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
     cloudConnectors?.invalidateCache();
-    for (const [target] of windows)
-      if (!target.isDestroyed()) target.webContents.send('studio:platform-account-changed');
+    for (const [target, selection] of windows) {
+      if (target.isDestroyed()) continue;
+      if (accountChanged && jobs)
+        target.webContents.send('studio:project', jobs.projectForAccount(store.get(selection.currentId)));
+      target.webContents.send('studio:platform-account-changed');
+    }
   };
   const focusPlatformLogin = () => {
     publishPlatformAccount();
@@ -1998,6 +2065,7 @@ async function initialize(): Promise<void> {
         : undefined,
   );
   await platform.load(e2eSessionFile);
+  visibleAccount = platform.userId;
   cloudConnectors = createCloudConnectorService({
     root: path.join(root, 'connectors'),
     origin: () => platform.platformOrigin,
@@ -2225,7 +2293,8 @@ async function initialize(): Promise<void> {
     if (input?.action === 'google-start') platformLoginWindow = getWindow();
     const result = await platform.authenticate(input);
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
-    if (input?.action === 'logout' || input?.action === 'google-cancel') publishPlatformAccount();
+    if (input?.action === 'logout' || input?.action === 'google-cancel' || visibleAccount !== platform.userId)
+      publishPlatformAccount();
     if (result.authenticated && input?.action !== 'google-poll') {
       const win = getWindow();
       if (win && !win.isDestroyed()) {
@@ -2282,6 +2351,7 @@ async function initialize(): Promise<void> {
   });
   jobs = new GenerationService(store, path.join(app.getAppPath(), 'public', 'fixtures'), {
     openkinoSessionToken: () => platform.sessionToken(),
+    accountId: () => platform.userId,
     onSuccess: (projectId, taskId) => completionNotifications.completed(projectId, taskId),
     onWalletChanged: publishPlatformAccount,
     onTelemetry: (event, properties) => telemetry?.capture(event, properties),
@@ -2295,14 +2365,105 @@ async function initialize(): Promise<void> {
           error: error instanceof Error ? error.message : String(error),
         }),
       ),
-    canApplyAgentResult: ({ sessionId, projectId }) => {
+    canApplyAgentResult: ({ sessionId, projectId }, limitedGrant) => {
       const grant = externalGrants.get(sessionId);
       if (grant && grant.projectId !== projectId) return false;
+      if (limitedGrant && (sessionId.startsWith('external-') || sessionId.startsWith(`internal-edit-${projectId}-`)))
+        return !grant || grant.access === 'edit';
       if (sessionId.startsWith('external-'))
         return agentResultAuthority.canApply(sessionId, externalBindings.get(sessionId));
-      if (sessionId.startsWith(`internal-edit-${projectId}-`)) return grant ? grant.access === 'edit' : true;
+      if (sessionId.startsWith(`internal-edit-${projectId}-`))
+        return grant?.access === 'edit' && Boolean([...(externalBindings.get(sessionId) ?? [])].some(valid => valid()));
       return grant?.access === 'edit';
     },
+  });
+  // A main-frame read enrolls only the trusted desktop that made it. An
+  // account transition or navigation invalidates the old subscription.
+  let activityGeneration = 0;
+  const subscribers = new WeakMap<BrowserWindow, { epoch: number; frame: Electron.WebFrameMain }>();
+  const trusted = (win: BrowserWindow, frame: Electron.WebFrameMain) => {
+    if (
+      win.isDestroyed() ||
+      win.webContents.isDestroyed() ||
+      webShadows.has(win) ||
+      !windows.has(win) ||
+      win.webContents.mainFrame !== frame ||
+      quitting ||
+      nativeOperations.finishing
+    )
+      return false;
+    const url = new URL(frame.url);
+    const dev = process.env.VITE_DEV_SERVER_URL;
+    return dev
+      ? url.origin === new URL(dev).origin && url.pathname === new URL(dev).pathname
+      : url.protocol === 'file:' && fileURLToPath(url) === path.join(app.getAppPath(), 'dist', 'index.html');
+  };
+  activity = new ProjectActivityCenter(
+    store,
+    agentChatService,
+    jobs,
+    () => platform.userId,
+    signal => {
+      if (signal === null) activityGeneration++;
+      for (const [win] of desktopWindows()) {
+        const sub = subscribers.get(win);
+        if (!sub) continue;
+        try {
+          if (!trusted(win, sub.frame)) {
+            subscribers.delete(win);
+            continue;
+          }
+          if (signal === null || sub.epoch === accountEpoch)
+            win.webContents.send('studio:activity', signal, activityGeneration);
+          if (sub.epoch !== accountEpoch) subscribers.delete(win);
+        } catch {
+          subscribers.delete(win);
+        }
+      }
+    },
+  );
+  register('activity:list', () => {
+    const win = getWindow();
+    const frame = win.webContents.mainFrame;
+    if (!trusted(win, frame)) throw Error('Desktop required');
+    subscribers.set(win, { epoch: accountEpoch, frame });
+    return { generation: activityGeneration, projects: activity.list() };
+  });
+  register('activity:policy', () => {
+    const win = getWindow();
+    if (!trusted(win, win.webContents.mainFrame)) throw Error('Desktop required');
+    return store.backgroundWrites;
+  });
+  register(
+    'activity:setPolicy',
+    async (request: import('../../../packages/shared/ipc/project-activity').BackgroundWrites) => {
+      const win = getWindow();
+      const frame = win.webContents.mainFrame;
+      const epoch = accountEpoch;
+      const before = store.backgroundWrites.revision;
+      try {
+        await store.setBackgroundWrites(request, () => {
+          const sub = subscribers.get(win);
+          if (epoch !== accountEpoch || sub?.epoch !== epoch || sub.frame !== frame || !trusted(win, frame))
+            throw Error('Desktop session changed');
+        });
+      } finally {
+        if (store.backgroundWrites.revision !== before) {
+          if (store.backgroundWrites.paused) agentChatService.pauseBackgroundWrites();
+          activity.policyChanged();
+        }
+      }
+    },
+  );
+  register('activity:act', (input: unknown) => {
+    const win = getWindow();
+    const frame = win.webContents.mainFrame;
+    const epoch = accountEpoch;
+    return activity.act(input, () => {
+      const sub = subscribers.get(win);
+      if (epoch !== accountEpoch || sub?.epoch !== epoch || sub.frame !== frame || !trusted(win, frame))
+        throw Error('Desktop session changed');
+    });
   });
   const claudeConnection = new ClaudeConnectionStore(path.join(root, 'claude-connection.json'));
   await claudeConnection.load();
@@ -2343,6 +2504,8 @@ async function initialize(): Promise<void> {
     },
   });
   editNodes = new EditNodes(store, filmHost, importAsset, {
+    account: () => ({ id: platform.userId, epoch: accountEpoch }),
+    drafting: id => !!videoEditor?.hasDraft(id),
     locale,
     mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
     onExportCompleted: ({ ok, durationMs }) =>
@@ -2613,6 +2776,62 @@ async function initialize(): Promise<void> {
     if (request.action === 'agent_panel') return;
     if (request.action === 'agent_running') return videoEditor!.agentRunning(owner, request.running);
     if (request.action === 'hide') return hideWindowEditor(owner);
+    if (request.action === 'inspect_export' || request.action === 'resume_export') {
+      // register() also checks the sender's main frame. No web shadow,
+      // editor iframe, external binding or former turn can grant this write.
+      const frame = owner.webContents.mainFrame;
+      const selection = store.navigationToken;
+      const validate = () => {
+        if (
+          owner.isDestroyed() ||
+          owner.webContents.isDestroyed() ||
+          webShadows.has(owner) ||
+          windowContext.getStore() !== owner ||
+          !windows.has(owner) ||
+          owner.webContents.mainFrame !== frame ||
+          store.navigationToken !== selection ||
+          quitting ||
+          nativeOperations.finishing
+        )
+          throw new ToolRecoveryError('PERMISSION_CHANGED', 'This desktop request is no longer current.');
+        const url = new URL(frame.url);
+        const dev = process.env.VITE_DEV_SERVER_URL;
+        if (
+          dev
+            ? url.origin !== new URL(dev).origin || url.pathname !== new URL(dev).pathname
+            : url.protocol !== 'file:' || fileURLToPath(url) !== path.join(app.getAppPath(), 'dist', 'index.html')
+        )
+          throw new ToolRecoveryError('PERMISSION_DENIED', 'Trusted desktop required.');
+      };
+      validate();
+      const confirm = async (digest: string) => {
+        validate();
+        const project = store.get(request.projectId);
+        const node = editNodes!.node(request.projectId, request.nodeId);
+        const clean = (text: string) =>
+          text.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, 200);
+        const zh = locale() === 'zh-CN';
+        const choice = await dialog.showMessageBox(owner, {
+          type: 'question',
+          message: zh ? '将已校验的导出添加到原项目？' : 'Publish this verified export to its original project?',
+          detail: [
+            clean(project.name),
+            clean(node.title),
+            request.projectId,
+            request.nodeId,
+            clean(request.exportId),
+            request.base,
+            'SHA-256 ' + digest,
+          ].join('\n'),
+          buttons: zh ? ['取消', '发布本次导出'] : ['Cancel', 'Publish this export'],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        validate();
+        return choice.response === 1;
+      };
+      return editNodes!.recoverExport(request, validate, request.action === 'resume_export' ? confirm : undefined);
+    }
     requireProject(request.projectId);
     if (request.action === 'media_previews') return [];
     if (request.action === 'open') {
@@ -2649,10 +2868,10 @@ async function initialize(): Promise<void> {
     return editNodes!.exportFilm(request.projectId, request.nodeId);
   });
   const editorToolHost: VideoEditorToolHost = {
-    readFilm: (projectId, nodeId) => editNodes!.readFilm(projectId, nodeId),
+    readFilm: (projectId, nodeId, access) => editNodes!.readFilm(projectId, nodeId, access),
     editorSelection: (projectId, nodeId) => videoEditor?.selectionOf(projectId, nodeId) ?? null,
-    applyOps: (projectId, nodeId, base, ops) => editNodes!.applyOps(projectId, nodeId, base, ops),
-    exportFilm: (projectId, nodeId) => editNodes!.exportFilm(projectId, nodeId),
+    applyOps: (projectId, nodeId, base, ops, access) => editNodes!.applyOps(projectId, nodeId, base, ops, access),
+    exportFilm: (projectId, nodeId, access) => editNodes!.exportFilm(projectId, nodeId, undefined, access),
     agentFocus: (projectId, nodeId) => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)
@@ -2667,12 +2886,14 @@ async function initialize(): Promise<void> {
       }
       return undefined;
     },
-    listEdits: projectId => {
+    listEdits: (projectId, scoped) => {
       const project = store.get(projectId);
       const open = new Set(
-        [...windows.keys()]
-          .map(target => (target.isDestroyed() ? undefined : videoEditor!.visibleProject(target)))
-          .filter(Boolean),
+        scoped
+          ? []
+          : [...windows.keys()]
+              .map(target => (target.isDestroyed() ? undefined : videoEditor!.visibleProject(target)))
+              .filter(Boolean),
       );
       return project.nodes.filter(isEditNode).map(node => ({
         nodeId: node.id,
@@ -2812,6 +3033,7 @@ async function initialize(): Promise<void> {
     cancelTask: (taskId, projectId) => jobs.cancel(taskId, projectId),
     recoverTask: (taskId, projectId, validate) => jobs.resume(taskId, projectId, validate),
     isTaskActive: taskId => jobs.isTaskActive(taskId),
+    canReadTask: task => jobs.canReadTask(task),
     onAgentTouched: (projectId, nodeIds, surface) => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)
@@ -2845,7 +3067,11 @@ async function initialize(): Promise<void> {
       const targets = [...windows].filter(
         ([win, selection]) => !win.isDestroyed() && selection.currentId === projectId,
       );
-      if (quitting || nativeOperations.finishing || (!targets.length && !headlessStartup))
+      if (
+        quitting ||
+        nativeOperations.finishing ||
+        (!targets.length && !headlessStartup && !store.hasTurnWriter(projectId))
+      )
         throw new CanvasEditPreparationError('unavailable');
       const results = await Promise.all(
         targets.map(([win]) =>
@@ -2856,7 +3082,7 @@ async function initialize(): Promise<void> {
       );
       assertCanvasEditPrepared(results);
     },
-    generate: async ({ project, nodeId, taskId, signal, validate, paidCredentialVersion, origin }) =>
+    generate: async ({ project, nodeId, taskId, signal, validate, paidCredentialVersion, origin, paymentCheck }) =>
       jobs.generateForRun({
         projectId: project.id,
         nodeId,
@@ -2868,6 +3094,7 @@ async function initialize(): Promise<void> {
         paidCredentialVersion,
         signal,
         validateProject: validate,
+        paymentCheck,
       }),
     headlessCanvasView: async (projectId, request, signal) => {
       await rendererReady;
@@ -2894,7 +3121,7 @@ async function initialize(): Promise<void> {
       });
       (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, () => {});
       webShadows.add(target);
-      windows.set(target, { currentId: projectId, desktopId });
+      registerProjectWindow(target, projectId, desktopId);
       if (process.platform === 'win32') {
         target.webContents.setFrameRate(60);
         target.webContents.on('paint', () => {});
@@ -2940,6 +3167,7 @@ async function initialize(): Promise<void> {
     },
   });
   const canvasViews = new CanvasViewBridge();
+  await canvasTools.pruneAcknowledgedEdits();
   register('browserAccounts:list', () => canvasTools.browser.accounts.list());
   register('browserAccounts:importSources', () => canvasTools.browser.accounts.importSources());
   register('browserAccounts:scanImportSources', (input: BrowserImportScanInput) =>
@@ -3298,7 +3526,7 @@ async function initialize(): Promise<void> {
     signal.throwIfAborted();
     const valid = () =>
       !win.isDestroyed() && !win.webContents.isDestroyed() && windows.get(win)?.currentId === link.projectId;
-    win.webContents.send('studio:project', store.get(link.projectId), { showCanvas: true });
+    win.webContents.send('studio:project', jobs.projectForAccount(store.get(link.projectId)), { showCanvas: true });
     const deadline = Date.now() + 10000;
     while (!signal.aborted && valid() && mountedCanvas.get(win) !== link.projectId && Date.now() < deadline)
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -3339,20 +3567,99 @@ async function initialize(): Promise<void> {
   // binding resuming on another window of the same project is not re-asked.
   // Explicit user revocation or desktop_release ends this authorization.
   const approvedEdits = new Set<string>();
+  const externalSessionId = (projectId: string, access: 'read' | 'edit', clientId?: string) =>
+    `external-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
   const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
-  const internalBridgeToken = Symbol('headless');
+  const authorizeWindowEdit = async (
+    win: BrowserWindow,
+    {
+      projectId,
+      clientId,
+      clientName,
+      access,
+    }: { projectId: string; clientId?: string; clientName?: string; access: 'read' | 'edit' },
+    valid: () => boolean,
+    requestSignal?: AbortSignal,
+  ) => {
+    const selection = windows.get(win)!;
+    const windowId = win.id;
+    if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '画布窗口已变化');
+    if (
+      access === 'edit' &&
+      !store.remoteEditAllowed(projectId) &&
+      !(
+        clientId &&
+        (approvedEdits.has(`${clientId}:${projectId}`) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)
+      ) &&
+      !(await pairedClient(clientName))
+    ) {
+      const lifetime = new AbortController();
+      const signal = AbortSignal.any([lifetime.signal, externalControlLifetime.signal]);
+      const closed = () => lifetime.abort();
+      win.once('closed', closed);
+      try {
+        await externalEditApprovals.request(
+          {
+            windowId,
+            projectId,
+            clientId,
+            clientName,
+            projectName: store.get(projectId).name,
+            desktopName: desktopLabel(desktops.get(selection.desktopId), locale()),
+          },
+          async approvalSignal => {
+            approvalSignal.throwIfAborted();
+            const projectName = store.get(projectId).name;
+            const desktop = desktops.get(selection.desktopId);
+            const currentLocale = locale();
+            const options = externalEditApprovalOptions(clientName, projectName, desktopLabel(desktop, currentLocale));
+            if (win.isVisible()) {
+              return nativeOperations.confirm(() =>
+                dialog.showMessageBox(win, {
+                  ...options,
+                  signal: approvalSignal,
+                  message: desktopMessage(currentLocale, 'native.externalEdit.message', {
+                    clientName: clientName || desktopMessage(currentLocale, 'native.externalEdit.anonymousClient'),
+                    projectName,
+                  }),
+                  detail: desktopMessage(currentLocale, 'native.externalEdit.detail', {
+                    desktopName: desktopLabel(desktop, currentLocale),
+                  }),
+                  buttons: [
+                    desktopMessage(currentLocale, 'desktop.cancel'),
+                    desktopMessage(currentLocale, 'native.externalEdit.confirm'),
+                  ],
+                }),
+              );
+            }
+            return {
+              response: (await confirmInClient(options.message, options.detail, '允许编辑', approvalSignal)) ? 1 : 0,
+            };
+          },
+          valid,
+          requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
+        );
+      } finally {
+        win.removeListener('closed', closed);
+      }
+      if (clientId) approvedEdits.add(`${clientId}:${projectId}`);
+    }
+  };
   const internalBridgeLifetime = new AbortController();
-  const createControl = (internalScope?: { projectId: string; chatId: string }) => {
+  const createControl = (grantTurn?: ProjectTurn, projectScope = false) => {
+    const internalScope = grantTurn?.identity;
     const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
     return createDesktopControl({
-      headless: headlessStartup,
+      headless: headlessStartup || projectScope,
       ...(internalScope
         ? {
             implicit: {
               projectId: internalScope.projectId,
-              clientId: randomUUID(),
+              clientId: internalScope.turnId,
+              access: () => grantTurn.access(),
+              ...(projectScope ? { projectGuard: () => grantTurn.assert() } : {}),
               navigationToken: () => {
-                if (headlessStartup) return internalBridgeToken;
+                if (projectScope || !grantTurn.windowAvailable()) return undefined;
                 const selection = primaryWindow && windows.get(primaryWindow);
                 if (selection?.currentId !== internalScope.projectId) return undefined;
                 return store.withSelection(selection, () => store.navigationToken);
@@ -3366,8 +3673,17 @@ async function initialize(): Promise<void> {
                 ? projectSummary(store.snapshot(windows.get(primaryWindow)!.currentId))
                 : { projectId: null },
             projectSnapshot: projectId => projectSummary(store.snapshot(projectId)),
+            captureWrites: () => {
+              const revision = store.backgroundWrites.revision;
+              return {
+                check: () => store.assertBackgroundWrite(revision),
+                run: <T>(projectId: string, action: () => T) => store.withBackgroundWrites(projectId, revision, action),
+              };
+            },
             createProject: async name => {
-              const created = await store.create(name);
+              const revision = store.backgroundWrites.revision;
+              store.assertBackgroundWrite(revision);
+              const created = await store.create(name, () => store.assertBackgroundWrite(revision));
               telemetry?.capture('project_created', { source: 'agent' });
               return created;
             },
@@ -3384,7 +3700,57 @@ async function initialize(): Promise<void> {
                     : await canvasLocalView.webUrl(projectId, bindingId, valid),
               };
             },
-            openProject: async projectId => (await ensureMainWindow(projectId)).id,
+            authorizeNavigation: async (target, signal) => {
+              if (!store.list().some(p => p.id === target.projectId))
+                throw new ToolRecoveryError('PROJECT_NOT_OPEN', 'Project unavailable.');
+              store.snapshot(target.projectId);
+              const win = target.windowId
+                ? desktopWindows().find(([w]) => w.id === target.windowId)?.[0]
+                : primaryWindow;
+              if (!win) {
+                // Never create a window as a way to solicit edit authorization.
+                if (target.access === 'edit' && !store.remoteEditAllowed(target.projectId))
+                  throw new ToolRecoveryError(
+                    'PERMISSION_DENIED',
+                    'Open the project in OpenKino before requesting edit access.',
+                  );
+                return;
+              }
+              const selection = windows.get(win)!;
+              const token = store.withSelection(selection, () => store.navigationToken);
+              const valid = () =>
+                !quitting &&
+                !nativeOperations.finishing &&
+                !signal?.aborted &&
+                !win.isDestroyed() &&
+                !externalControlLifetime.signal.aborted &&
+                store.withSelection(selection, () => store.navigationToken) === token;
+              await authorizeWindowEdit(win, target, valid, signal);
+              if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '画布窗口已变化');
+            },
+            openProject: async (projectId, navigation, windowId, signal) => {
+              const win = windowId
+                ? desktopWindows().find(([w]) => w.id === windowId)?.[0]
+                : await ensureMainWindow(projectId, { background: true, signal });
+              signal?.throwIfAborted();
+              if (!win || win.isDestroyed() || windows.get(win)?.currentId !== projectId)
+                throw new ToolRecoveryError('PROJECT_NOT_OPEN', 'The requested window changed.');
+              if (!hiddenAcceptance) {
+                if (navigation === 'focus') {
+                  if (win.isMinimized()) win.restore();
+                  win.show();
+                  win.focus();
+                } else win.showInactive();
+              }
+              return win.id;
+            },
+            backgroundProgress: (info, args, signal) =>
+              canvasTools.backgroundProgress(
+                externalSessionId(info.projectId, info.access, info.clientId),
+                info.projectId,
+                args,
+                signal,
+              ),
           }),
       changed: () => queueMicrotask(publishDesktops),
       activity: internalScope
@@ -3396,11 +3762,19 @@ async function initialize(): Promise<void> {
             videoEditor?.agentActivity(win, event);
           },
       released: binding => {
-        if (binding.clientId) approvedEdits.delete(`${binding.clientId}:${binding.projectId}`);
+        if (!internalScope && binding.access === 'edit')
+          jobs.revokeAgentResults(
+            externalSessionId(binding.projectId, binding.access, binding.clientId),
+            binding.projectId,
+          );
+        if (binding.clientId && binding.access === 'edit')
+          approvedEdits.delete(`${binding.clientId}:${binding.projectId}`);
       },
       windows: () =>
         desktopWindows()
-          .filter(([, selection]) => !internalScope || selection.currentId === internalScope.projectId)
+          .filter(
+            ([, selection]) => !projectScope && (!internalScope || selection.currentId === internalScope.projectId),
+          )
           .map(([win, selection]) => ({
             windowId: win.id,
             projectId: selection.currentId,
@@ -3416,19 +3790,21 @@ async function initialize(): Promise<void> {
             fullScreen: win.isFullScreen(),
             bounds: win.getBounds(),
           })),
-      connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal) => {
+      connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal, navigationApproved) => {
         if (internalScope && projectId !== internalScope.projectId) throw new Error('内置 Agent 不能连接其他画布');
         if (windowId === 0) {
-          if (internalScope && !headlessStartup)
+          if (internalScope && !projectScope)
             throw new ToolRecoveryError('BINDING_REVOKED', '当前桌面未打开此项目，本次未执行');
           store.snapshot(projectId);
           const selection = { currentId: projectId };
-          const run = <T>(action: () => T) => store.withSelection(selection, action);
+          const run = <T>(action: () => T) =>
+            grantTurn ? grantTurn.run(store, true, action) : store.withSelection(selection, action);
           const lifetime = new AbortController();
           const signal = AbortSignal.any([lifetime.signal, bridgeLifetime.signal]);
-          const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing;
+          const valid = () => !signal.aborted && !grantTurn?.signal.aborted && !quitting && !nativeOperations.finishing;
           const approvalKey = `${clientId}:${projectId}`;
           if (
+            !internalScope &&
             access === 'edit' &&
             !store.remoteEditAllowed(projectId) &&
             !(clientId && (approvedEdits.has(approvalKey) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)) &&
@@ -3446,7 +3822,9 @@ async function initialize(): Promise<void> {
               throw new Error('用户未批准编辑项目');
             if (clientId) approvedEdits.add(approvalKey);
           }
-          const sessionId = `external-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
+          const sessionId = internalScope
+            ? `internal-${access}-${projectId}-${clientId}`
+            : externalSessionId(projectId, access, clientId);
           const grant = defaultCanvasGrant(projectId, access);
           grant.generation.image = access === 'edit';
           grant.generation.video = access === 'edit';
@@ -3467,8 +3845,9 @@ async function initialize(): Promise<void> {
             canvasTools.bind(
               session,
               {
-                requestForm: (request, signal) => agentChatService.requestReplyForm(projectId, request, signal, false),
-                approve: async request => ({
+                requestForm: (request, signal) =>
+                  agentChatService.requestReplyForm(projectId, request, signal, !!internalScope),
+                approve: async (request, paymentCheck) => ({
                   allow:
                     (await (request.payment || request.videoPlan
                       ? internalScope
@@ -3476,14 +3855,22 @@ async function initialize(): Promise<void> {
                             projectId,
                             'payment',
                             (request.payment ?? request.videoPlan) as never,
+                            paymentCheck,
                           )
                         : confirmPaymentInClient(request.payment ?? request.videoPlan!, signal)
                       : internalScope
-                        ? agentChatService.requestApproval(projectId, 'permission', panelPermission(request))
+                        ? agentChatService.requestApproval(
+                            projectId,
+                            'permission',
+                            panelPermission(request),
+                            paymentCheck,
+                          )
                         : confirmInClient(request.title, request.detail ?? '', '批准本次操作', signal))) && valid(),
                 }),
               },
               signal,
+              undefined,
+              grantTurn ? write => grantTurn.assert(write) : undefined,
             ),
           );
           return {
@@ -3493,7 +3880,9 @@ async function initialize(): Promise<void> {
             run: action =>
               run(() =>
                 nativeOperations.run('dispatch', () =>
-                  internalScope ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action) : action(),
+                  internalScope
+                    ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action, grantTurn)
+                    : action(),
                 ),
               ),
             dispose: () => {
@@ -3547,74 +3936,15 @@ async function initialize(): Promise<void> {
                   : run(() => store.navigationToken) !== navigation
                     ? '原窗口切换过项目后又打开了此项目，旧绑定按设计失效'
                     : undefined;
-        if (
-          access === 'edit' &&
-          !internalScope &&
-          !store.remoteEditAllowed(projectId) &&
-          !(
-            clientId &&
-            (approvedEdits.has(`${clientId}:${projectId}`) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)
-          ) &&
-          !(await pairedClient(clientName))
-        ) {
-          const closed = () => lifetime.abort();
-          win.once('closed', closed);
-          try {
-            await externalEditApprovals.request(
-              {
-                windowId,
-                projectId,
-                clientId,
-                clientName,
-                projectName: store.get(projectId).name,
-                desktopName: desktopLabel(desktops.get(selection.desktopId), locale()),
-              },
-              async approvalSignal => {
-                approvalSignal.throwIfAborted();
-                const projectName = store.get(projectId).name;
-                const desktop = desktops.get(selection.desktopId);
-                const currentLocale = locale();
-                const options = externalEditApprovalOptions(
-                  clientName,
-                  projectName,
-                  desktopLabel(desktop, currentLocale),
-                );
-                if (win.isVisible()) {
-                  return nativeOperations.confirm(() =>
-                    dialog.showMessageBox(win, {
-                      ...options,
-                      signal: approvalSignal,
-                      message: desktopMessage(currentLocale, 'native.externalEdit.message', {
-                        clientName: clientName || desktopMessage(currentLocale, 'native.externalEdit.anonymousClient'),
-                        projectName,
-                      }),
-                      detail: desktopMessage(currentLocale, 'native.externalEdit.detail', {
-                        desktopName: desktopLabel(desktop, currentLocale),
-                      }),
-                      buttons: [
-                        desktopMessage(currentLocale, 'desktop.cancel'),
-                        desktopMessage(currentLocale, 'native.externalEdit.confirm'),
-                      ],
-                    }),
-                  );
-                }
-                return {
-                  response: (await confirmInClient(options.message, options.detail, '允许编辑', approvalSignal))
-                    ? 1
-                    : 0,
-                };
-              },
-              valid,
-              requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
-            );
-          } finally {
-            win.removeListener('closed', closed);
-          }
-          if (clientId) approvedEdits.add(`${clientId}:${projectId}`);
-        }
+        if (!internalScope && !navigationApproved)
+          await authorizeWindowEdit(win, { projectId, clientId, clientName, access }, valid, requestSignal);
+        requestSignal?.throwIfAborted();
+        if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '画布窗口已变化');
         // Keep the existing receipt identity: reconnecting must still find past
         // operations, especially submissions whose provider result is uncertain.
-        const sessionId = `${internalScope ? 'internal' : 'external'}-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
+        const sessionId = internalScope
+          ? `internal-${access}-${projectId}-${clientId}`
+          : externalSessionId(projectId, access, clientId);
         const grant = defaultCanvasGrant(projectId, access);
         grant.generation.image = access === 'edit';
         grant.generation.video = access === 'edit';
@@ -3666,7 +3996,7 @@ async function initialize(): Promise<void> {
                     },
                   }
                 : {}),
-              approve: async request => {
+              approve: async (request, paymentCheck) => {
                 if (!valid()) return { allow: false };
                 // Every paid Agent request (single or batch) uses the one in-canvas payment card.
                 if (request.payment || request.videoPlan) {
@@ -3676,6 +4006,7 @@ async function initialize(): Promise<void> {
                         projectId,
                         'payment',
                         (request.payment ?? request.videoPlan) as never,
+                        paymentCheck,
                       ),
                     };
                   if (!win.isVisible() && process.env.STUDIO_MOCK_PAYMENT_APPROVAL !== '1') {
@@ -3694,8 +4025,12 @@ async function initialize(): Promise<void> {
                 if (internalScope)
                   return {
                     allow:
-                      (await agentChatService.requestApproval(projectId, 'permission', panelPermission(request))) &&
-                      valid(),
+                      (await agentChatService.requestApproval(
+                        projectId,
+                        'permission',
+                        panelPermission(request),
+                        paymentCheck,
+                      )) && valid(),
                   };
                 if (!win.isVisible())
                   return {
@@ -3734,7 +4069,12 @@ async function initialize(): Promise<void> {
               nativeOperations.run('dispatch', () => {
                 if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', invalidReason() ?? '画布绑定已失效');
                 return internalScope
-                  ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action)
+                  ? agentChatService.runWithChatTurn(
+                      projectId,
+                      internalScope.chatId,
+                      () => grantTurn.run(store, false, action),
+                      grantTurn,
+                    )
                   : action();
               }),
             ),
@@ -3757,35 +4097,21 @@ async function initialize(): Promise<void> {
       },
     });
   };
-  // A distinct host-owned loopback capability, never inferred from a client name.
-  // One bridge per chat keeps the MCP URL stable across turns; switching away revokes
-  // its active binding immediately, and a new user turn on the currently open project reauthorizes it.
-  const internalConnections = new Map<
-    string,
-    {
-      projectId: string;
-      control: ReturnType<typeof createDesktopControl>;
-      bridge: Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>;
-    }
-  >();
+  // A turn has one private bearer endpoint. The window half is tied to
+  // its initial selection generation. Pruning it cannot touch project work.
+  const windowControls = new Set<ReturnType<typeof createControl>>();
   pruneInternalControls = () => {
-    for (const entry of internalConnections.values()) entry.control.prune();
+    for (const control of windowControls) control.prune();
   };
-  const prepareInternalCanvasConnection = async (projectId: string, chatId: string) => {
-    let entry = internalConnections.get(chatId);
-    if (!entry) {
-      const control = createControl({ projectId, chatId });
-      const bridge = startLocalMcpBridge(control, internalBridgeLifetime.signal);
-      entry = { projectId, control, bridge };
-      internalConnections.set(chatId, entry);
-      bridge.catch(() => {
-        if (internalConnections.get(chatId) === entry) internalConnections.delete(chatId);
-      });
-    }
-    if (entry.projectId !== projectId) throw new ToolRecoveryError('BINDING_REVOKED', '会话不属于此项目');
-    entry.control.reauthorizeImplicit();
-    const { url, token } = await entry.bridge;
-    return { url, token };
+  const prepareInternalCanvasConnection = async (grant: ProjectTurn) => {
+    grant.assert();
+    const project = createControl(grant, true);
+    const view = createControl(grant);
+    const service = routeTurnTools(grant, project, view);
+    const signal = AbortSignal.any([internalBridgeLifetime.signal, grant.signal]);
+    windowControls.add(view);
+    signal.addEventListener('abort', () => windowControls.delete(view), { once: true });
+    return startLocalMcpBridge(service, signal);
   };
   app.once('will-quit', () => {
     internalBridgeLifetime.abort();
@@ -3801,13 +4127,10 @@ async function initialize(): Promise<void> {
       await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
       await fs.chmod(controlDirectory, 0o700);
       const descriptor = path.join(controlDirectory, 'connection.json');
-      const temporary = `${descriptor}.${randomUUID()}.tmp`;
-      await fs.writeFile(
-        temporary,
+      await writeControlFile(
+        descriptor,
         JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }),
-        { mode: 0o600, flag: 'wx' },
       );
-      await fs.rename(temporary, descriptor);
       const launcherPath = await installExternalAgentLauncher(
         root,
         process.execPath,
@@ -3957,7 +4280,7 @@ async function initialize(): Promise<void> {
       annotationAnalysis.cancel();
     for (const [target, selection] of windows)
       if (!target.isDestroyed() && selection.currentId === p.id) {
-        target.webContents.send('studio:project', p);
+        target.webContents.send('studio:project', jobs.projectForAccount(p));
       }
     publishDesktops();
   };
@@ -4048,7 +4371,9 @@ async function initialize(): Promise<void> {
     pendingAssets = pendingAssets.filter(pending => pending !== file);
     installAppMenu();
     if (recoveredNodeId && !target.isDestroyed() && windows.get(target)?.currentId === projectId)
-      target.webContents.send('studio:project', store.get(projectId), { focusNodeId: recoveredNodeId });
+      target.webContents.send('studio:project', jobs.projectForAccount(store.get(projectId)), {
+        focusNodeId: recoveredNodeId,
+      });
   }
 
   function installAppMenu(): void {
@@ -4169,8 +4494,53 @@ async function initialize(): Promise<void> {
       });
   };
   register('loadProject', async () => {
-    await store.flush();
-    return store.current;
+    const selection = windows.get(getWindow());
+    if (!selection) throw new Error('画布窗口已关闭');
+    await store.flush(selection.currentId);
+    return jobs.projectForAccount(await store.runtimes.readWindow(selection));
+  });
+  const draftOwners = new WeakMap<BrowserWindow, { token: symbol; active: () => boolean }>();
+  register('textDraft', async (request: TextDraftRequest) => {
+    const win = getWindow(),
+      selection = windows.get(win);
+    const { projectId, nodeId } = request;
+    if (!selection || webShadows.has(win) || typeof projectId !== 'string' || typeof nodeId !== 'string')
+      throw Error('Invalid draft target');
+    if (selection.currentId !== projectId) {
+      // A queued restore can arrive after navigation. Match the result of a
+      // read invalidated in flight, without touching either project's drafts.
+      if (request.action === 'read') return undefined;
+      throw Error('Invalid draft target');
+    }
+    const token = store.navigationToken;
+    let owner = draftOwners.get(win);
+    if (owner?.token !== token) {
+      const ref = new WeakRef(win);
+      owner = {
+        token,
+        active: () => {
+          const target = ref.deref();
+          return (
+            !!target &&
+            !target.isDestroyed() &&
+            windows.get(target) === selection &&
+            selection.currentId === projectId &&
+            store.withSelection(selection, () => store.navigationToken) === token
+          );
+        },
+      };
+      draftOwners.set(win, owner);
+    }
+    const { active } = owner;
+    if (request.action === 'discard') {
+      await store.discardTextDraft(projectId, nodeId, request.expectedId, active);
+      return;
+    }
+    if (request.action === 'save')
+      return store.saveTextDraft(projectId, nodeId, request.draft, request.expectedId, active);
+    if (request.action !== 'read') throw Error('Invalid draft action');
+    const result = await store.readTextDraft(projectId, nodeId, active);
+    return active() ? result : undefined;
   });
   register('claimEmptyCanvasSuggestion', () => store.claimEmptyCanvasSuggestion());
   register('getRemoteEditAllowed', (projectId: string) => store.remoteEditAllowed(projectId));
@@ -4397,7 +4767,12 @@ async function initialize(): Promise<void> {
           }
         : undefined,
     );
-    if (deleted && typeof id === 'string') appBrowser?.closeProject(id);
+    if (deleted && typeof id === 'string') {
+      for (const binding of externalControl?.snapshot().bindings ?? [])
+        if (binding.projectId === id) externalControl?.revoke(binding.bindingId);
+      for (const key of approvedEdits) if (key.endsWith(':' + id)) approvedEdits.delete(key);
+      appBrowser?.closeProject(id);
+    }
     return deleted;
   });
   register('restoreProject', (id: unknown) => {
@@ -4406,11 +4781,34 @@ async function initialize(): Promise<void> {
   });
   register('importAnnotations', (request: unknown) => annotationImports.execute(request));
   register('annotationImportReceipt', (request: unknown) => annotationImports.get(request));
+  // Changing selection or hiding a panel never invokes this explicit close.
+  register('confirmProjectClose', async (id: unknown) => {
+    const win = getWindow();
+    if (webShadows.has(win) || typeof id !== 'string') throw Error('Invalid project close request');
+    if (!agentChatService.activeIn(id)) return true;
+    const instance = store.runtimes.instanceId(id);
+    const zh = locale() === 'zh-CN';
+    const answer = await dialog.showMessageBox(win, {
+      type: 'question',
+      message: zh
+        ? '关闭此项目并撤销正在运行的 Agent 权限？'
+        : 'Close this project and revoke access for its running Agent turns?',
+      detail: store.get(id).name,
+      buttons: zh ? ['取消', '关闭项目'] : ['Cancel', 'Close project'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (answer.response !== 1 || win.isDestroyed() || instance !== store.runtimes.instanceId(id)) return false;
+    jobs.revokeAgentResults(undefined, id);
+    agentChatService.revokeProject(id);
+    return true;
+  });
   register('selectProject', async (id: unknown) => {
     if (typeof id !== 'string' || id.length > 160) throw new Error('项目 ID 无效');
     const selected = await store.select(id);
     telemetry?.capture('project_opened', { source: 'select' });
-    return selected;
+    return jobs.projectForAccount(selected);
   });
   register(
     'dispatch',
@@ -4419,6 +4817,7 @@ async function initialize(): Promise<void> {
       expected?: {
         projectId: string;
         revision?: number;
+        nodeVersion?: { nodeId: string; version: string };
         unstackId?: string;
         addToGroup?: { nodeIds: string[]; targetGroupId: string };
       },
@@ -4439,25 +4838,57 @@ async function initialize(): Promise<void> {
         throw new Error('拆开堆叠需要明确的容器 ID 和项目版本');
       if (expected?.addToGroup !== undefined && (expected.revision === undefined || expected.unstackId !== undefined))
         throw new Error('加入分组需要项目版本，不能同时拆开堆叠');
+      // Only single-node draft commands may replace a whole-document
+      // precondition. Old clients and structural edits retain strict CAS.
+      const target = expected?.nodeVersion;
+      if (
+        target !== undefined &&
+        (!target ||
+          expected?.revision === undefined ||
+          expected.unstackId !== undefined ||
+          expected.addToGroup !== undefined ||
+          typeof target.version !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(target.version) ||
+          !(
+            (command.type === 'patch_node' &&
+              command.id === target.nodeId &&
+              Object.keys(command.patch).every(k => ['title', 'text', 'textFormat', 'prompt'].includes(k))) ||
+            (command.type === 'set_node_prompt' && command.nodeId === target.nodeId)
+          ))
+      )
+        throw Error('Invalid node edit precondition');
+      const navigation = store.navigationToken;
       const dispatched = await store.dispatch(
         command,
         expected?.projectId ?? store.currentId,
-        expected?.revision,
+        target ? undefined : expected?.revision,
         true,
-        expected?.addToGroup !== undefined
-          ? project =>
-              assertCanvasAddToGroupCommand(
-                project,
-                command,
-                expected.addToGroup!.nodeIds,
-                expected.addToGroup!.targetGroupId,
+        target
+          ? project => {
+              const node = project.nodes.find(n => n.id === target.nodeId);
+              if (
+                navigation !== store.navigationToken ||
+                !node ||
+                expected.revision! > project.revision ||
+                canvasNodeVersion(project, node) !== target.version ||
+                canvasNodeAncestors(project, node).some(n => n.locked)
               )
-          : expected?.unstackId !== undefined
-            ? project => assertCanvasUnstackCommand(project, command, expected.unstackId!)
-            : undefined,
+                throw Error('VERSION_CONFLICT: The node or its inputs changed. Your draft was kept.');
+            }
+          : expected?.addToGroup !== undefined
+            ? project =>
+                assertCanvasAddToGroupCommand(
+                  project,
+                  command,
+                  expected.addToGroup!.nodeIds,
+                  expected.addToGroup!.targetGroupId,
+                )
+            : expected?.unstackId !== undefined
+              ? project => assertCanvasUnstackCommand(project, command, expected.unstackId!)
+              : undefined,
       );
       captureCanvasCommand(command);
-      return dispatched;
+      return jobs.projectForAccount(dispatched);
     },
   );
   register('newProject', async (name: unknown) => {
@@ -4474,11 +4905,11 @@ async function initialize(): Promise<void> {
       },
     });
     if (opened) telemetry?.capture('project_opened', { source: 'import' });
-    return opened;
+    return opened ? jobs.projectForAccount(opened) : null;
   });
   register('exportProject', async () => {
     const p = store.current;
-    const result = await projectTransfer.save(p, {
+    const result = await projectTransfer.save(jobs.projectForAccount(p), {
       validate: () => {
         if (store.currentId !== p.id) throw new Error('画布已切换，导出已取消');
       },
@@ -4970,6 +5401,7 @@ async function initialize(): Promise<void> {
       // An explicit Generate action is the user's approval; keep the service
       // gate so background/agent callers cannot silently submit paid jobs.
       const task = await jobs.generate(id, true);
+      if (!jobs.canReadTask(task)) throw Error('Task unavailable in this account');
       const candidate = node.prompt ? deriveProjectNameFromPrompt(node.prompt) : undefined;
       if (candidate) void store.autoRenameIfUntitled(projectId ?? store.currentId, candidate);
       return task;
@@ -5040,6 +5472,7 @@ async function initialize(): Promise<void> {
         });
         copyId = copy.nodeIds[0];
         const task = await jobs.generate(copyId, allowPaid);
+        if (!jobs.canReadTask(task)) throw Error('Task unavailable in this account');
         const candidate = source.prompt ? deriveProjectNameFromPrompt(source.prompt) : undefined;
         if (candidate) void store.autoRenameIfUntitled(projectId, candidate);
         return task;
@@ -5465,6 +5898,7 @@ async function initialize(): Promise<void> {
         await canvasTools.closeBrowser();
         await Promise.allSettled([jobs.dispose(), nativeOperations.waitForPending()]);
         await store.flush();
+        await store.runtimes.close();
         videoEditor?.stop();
         await filmHost.stop().catch(() => undefined);
         for (const request of closeRequests.values()) request.resolve(false);
@@ -5523,9 +5957,13 @@ async function initialize(): Promise<void> {
   if (firstWindow && !firstWindow.isDestroyed()) {
     await loadRenderer(firstWindow);
     if (restoreCanvas)
-      firstWindow.webContents.send('studio:project', store.get(windows.get(firstWindow)!.currentId), {
-        showCanvas: true,
-      });
+      firstWindow.webContents.send(
+        'studio:project',
+        jobs.projectForAccount(store.get(windows.get(firstWindow)!.currentId)),
+        {
+          showCanvas: true,
+        },
+      );
   }
   if (firstWindow && !firstWindow.isDestroyed() && !hiddenAcceptance) firstWindow.focus();
   // Custom data roots/QA builds must never claim the user's daily URL handler.

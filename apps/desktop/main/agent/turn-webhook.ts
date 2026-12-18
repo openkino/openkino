@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { AgentSource } from '../../../../packages/shared/ipc/agent-chat-contract';
 import type { TurnWebhookStatus } from '../../../../packages/shared/ipc/turn-webhook';
+import type { ActivitySignal } from '../../../../packages/shared/ipc/project-activity';
 import type { PendingCard } from './external-approvals';
 
 /**
@@ -12,6 +13,8 @@ import type { PendingCard } from './external-approvals';
 
 /** What the chat service reports, once per turn end and once per stretch of cards/forms waiting on the user. */
 export type AgentTurnEvent = {
+  activity?: ActivitySignal;
+  current?: () => boolean;
   event: 'turn_finished' | 'waiting_user';
   status: 'done' | 'failed' | 'stopped' | 'waiting_user';
   projectId: string;
@@ -31,7 +34,7 @@ export type AgentTurnEvent = {
 export type TurnWebhookCard = Pick<PendingCard, 'id' | 'kind' | 'paid' | 'title' | 'respondable'> &
   Partial<Pick<PendingCard, 'credits' | 'unpricedCount' | 'toolName'>>;
 
-export type TurnWebhookPayload = {
+export type TurnWebhookPayload = Partial<ActivitySignal> & {
   event: AgentTurnEvent['event'];
   status: AgentTurnEvent['status'];
   projectId: string;
@@ -59,6 +62,7 @@ export function buildTurnWebhookPayload(
   // Count code points, not UTF-16 units, so CJK and emoji are not split in half.
   const chars = Array.from(reply);
   return {
+    ...event.activity,
     event: event.event,
     status: event.status,
     projectId: event.projectId,
@@ -204,11 +208,12 @@ export function createTurnWebhookNotifier({
   warn = message => console.warn(message),
   now = Date.now,
 }: TurnWebhookNotifierOptions) {
-  const deliver = async (url: string, body: string) => {
+  const deliver = async (url: string, body: string, current?: () => boolean) => {
     let reason = 'unknown error';
     for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
       if (attempt > 0) await new Promise(resolve => setTimeout(resolve, retryDelaysMs[attempt - 1]));
       try {
+        if ((current && !current()) || target() !== url) return;
         const response = await fetchImpl(url, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'user-agent': 'OpenKino-TurnWebhook/1' },
@@ -246,6 +251,6 @@ export function createTurnWebhookNotifier({
       warn('[turn-webhook] could not build the notification');
       return;
     }
-    void deliver(url, body).catch(() => warn('[turn-webhook] delivery failed: unexpected error'));
+    void deliver(url, body, event.current).catch(() => warn('[turn-webhook] delivery failed: unexpected error'));
   };
 }
