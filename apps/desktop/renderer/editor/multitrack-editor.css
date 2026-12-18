@@ -359,3 +359,39 @@
   color: var(--ok-fg-secondary);
   background: var(--ok-canvas);
 }
+
+.node-used-in .used-edit-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node-used-in svg,
+.node-used-in .used-edit-count {
+  flex: none;
+}
+.node-title:has(.node-used-in) {
+  width: 100%;
+  container: video-title / inline-size;
+}
+.node-title .node-used-in {
+  position: static;
+  margin-left: auto;
+  flex: none;
+  max-width: 50%;
+  padding: 0 5px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--ok-bg-raised, #272727);
+}
+.node-title .node-used-in:focus-visible,
+.video-player button:focus-visible {
+  outline: 2px solid var(--ok-primary);
+  outline-offset: 1px;
+}
+@container video-title (width < 240px) {
+  .node-used-in .used-edit-name {
+    display: none;
+  }
+  .node-used-in .used-edit-count {
+    display: inline;
+  }
+}

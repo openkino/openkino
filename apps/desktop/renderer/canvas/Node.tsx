@@ -388,6 +388,30 @@ function NodeCardContent({
   useLayoutEffect(() => {
     if (textPreview && previewElement.current) previewElement.current.scrollTop = previewScroll.current;
   }, [textPreview]);
+  const videoSource = asset?.kind === 'video' && !node.edit;
+  const usedLabel = usedIn?.length ? t('nodeCard.usedIn', { edits: usedIn.map(edit => edit.title).join('、') }) : '';
+  const editLink = usedIn?.length ? (
+    <button
+      type='button'
+      className='node-used-in'
+      title={usedLabel}
+      aria-label={usedLabel}
+      onPointerDown={event => event.stopPropagation()}
+      onDoubleClick={event => event.stopPropagation()}
+      onKeyDown={event => event.stopPropagation()}
+      onKeyUp={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        onAction('focus-used-edit');
+      }}
+    >
+      <Scissors size={11} />
+      <span className='used-edit-name'>{t('nodeCard.usedIn', { edits: usedIn[0].title })}</span>
+      <span className='used-edit-count' hidden={usedIn.length === 1}>
+        {usedIn.length}
+      </span>
+    </button>
+  ) : null;
   const titleStyle = cardTitleStyle(zoom, node.width, liveViewportZoom, Boolean(folder));
   const kindLabel = node.textStyle === 'sticky' ? t('desktop.canvas.menu.sticky') : t(nodeKindMessages[node.kind]);
   return (
@@ -501,6 +525,7 @@ function NodeCardContent({
           </span>
         )}
         {asset && <Check size={10} className='asset-ready' />}
+        {videoSource && editLink}
       </div>
       {titleDraft.conflict ? (
         <button className='node-error' onClick={titleDraft.reload}>
@@ -703,23 +728,7 @@ function NodeCardContent({
             onAction={onAction}
           />
         )}
-        {usedIn?.length ? (
-          <button
-            type='button'
-            className='node-used-in'
-            title={`${usedIn.length === 1 ? '定位到剪辑节点' : '选择剪辑并定位素材'}：${usedIn.map(edit => edit.title).join('、')}`}
-            onPointerDown={event => event.stopPropagation()}
-            onDoubleClick={event => event.stopPropagation()}
-            onClick={event => {
-              event.stopPropagation();
-              onAction('focus-used-edit');
-            }}
-          >
-            <Scissors size={11} />
-            已用在：{usedIn[0].title}
-            {usedIn.length > 1 ? ` 等 ${usedIn.length} 个` : ''}
-          </button>
-        ) : null}
+        {!videoSource && editLink}
         {asset?.kind === 'video' && !node.edit && (
           <VideoPlayer
             key={`${asset.id}:${asset.url}`}

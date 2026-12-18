@@ -4758,3 +4758,44 @@ body:has(.node-composer, .image-editor) .toast {
   width: 14px;
   height: 14px;
 }
+
+/* Keep the seek track and transport on separate rows. On short cards the
+   selected-only actions share the top row with the audio toggle. */
+.node-video .video-player {
+  container: source-player / inline-size;
+}
+.node-video .video-player button {
+  border-radius: 3px;
+}
+@container source-player (width < 220px) {
+  .video-top {
+    left: 6px;
+    top: 5px;
+  }
+  .video-controls {
+    padding: 0 6px 4px;
+    gap: 3px;
+  }
+  .video-player[data-selected='true'] .video-controls {
+    inset: 0;
+    align-content: flex-end;
+    pointer-events: none;
+  }
+  .video-controls > * {
+    pointer-events: auto;
+  }
+  .video-controls .playback-speed,
+  .video-controls button:nth-last-child(-n + 2) {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    height: 24px;
+    background: #2229;
+  }
+  .video-controls button:nth-last-child(2) {
+    right: 31px;
+  }
+  .video-controls .playback-speed {
+    right: 56px;
+  }
+}

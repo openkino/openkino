@@ -1942,6 +1942,7 @@ const productionMessages = {
   'nodeCard.group': ['分组'],
   'nodeCard.stack': ['堆叠'],
   'nodeCard.title': ['节点名称'],
+  'nodeCard.usedIn': ['已用在 · ', ['edits']],
   'nodeCard.type': [['kind'], '节点'],
   'nodeCard.pins': ['节点标记'],
   'nodeCard.titleReloadFailed': ['读取最新标题失败 · 点击重试'],

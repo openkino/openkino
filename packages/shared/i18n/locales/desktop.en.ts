@@ -2127,6 +2127,7 @@ const productionMessages = {
   'nodeCard.group': ['Group'],
   'nodeCard.stack': ['Stack'],
   'nodeCard.title': ['Node name'],
+  'nodeCard.usedIn': ['Used in · ', ['edits']],
   'nodeCard.type': [['kind'], ' node'],
   'nodeCard.pins': ['Node pins'],
   'nodeCard.titleReloadFailed': ['Could not read the latest name. Retry'],
