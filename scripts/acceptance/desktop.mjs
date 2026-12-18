@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import electron from 'electron';
+import limits from './desktop-deadline.cjs';
 // A reproducible comparison against the first title-bar fix.
 export const beforeSubtitleFix = 'b0b2f02f13a8b19d3757464f7c773906092f9c87';
 export const spec = JSON.parse(readFileSync(new URL('cases-v1.json', import.meta.url)));
@@ -34,7 +35,7 @@ export function desktop(root, name, dir, item, extras = {}) {
           CASE: JSON.stringify({ root, name, dir, test, scale, xvfb: process.platform === 'linux' }),
         },
         stdio: ['ignore', log, log],
-        timeout: 100000,
+        timeout: limits.processLimit(id.startsWith('R01-')),
       },
     );
     if (r.error) throw r.error;

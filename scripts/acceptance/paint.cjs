@@ -1,7 +1,7 @@
 /* global q, qa, rect, mock */
 const path = require('node:path'),
   fs = require('node:fs');
-module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing, layers }) => {
+module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing, beginDrain, layers }) => {
   const { params: p, fixture: f } = test;
   // Carry the source machine's identity with the first frame, including
   // when the capture is replayed by a non-macOS worker.
@@ -286,9 +286,10 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       }),
     );
   }
-  await saveTiles();
   dump('zoom.json', zoomEvents);
   fs.closeSync(fd);
   dump('frames.json', frames);
   dump('points.json', shots);
+  beginDrain();
+  await saveTiles();
 };

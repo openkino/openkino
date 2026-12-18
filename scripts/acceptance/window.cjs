@@ -1,5 +1,6 @@
 /* global center */
 const { app, BrowserWindow, contentTracing } = require('electron');
+const { desktopDeadline } = require('./desktop-deadline.cjs');
 const { assertViewport, viewportOverride, staticFrame } = require('./presentation.cjs');
 const fs = require('node:fs'),
   path = require('node:path');
@@ -185,6 +186,7 @@ async function runTest() {
       key,
       dir,
       contentTracing,
+      beginDrain,
       layers: () => layers,
     });
   } finally {
@@ -194,6 +196,10 @@ async function runTest() {
   }
 }
 
+const beginDrain = desktopDeadline(phase => {
+  console.error('Desktop timeout during ' + phase);
+  app.exit(2);
+});
 app
   .whenReady()
   .then(runTest)
@@ -204,4 +210,3 @@ app
       app.exit(1);
     },
   );
-setTimeout(() => app.exit(2), 95000);
