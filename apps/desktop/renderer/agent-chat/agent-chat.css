@@ -105,14 +105,19 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  overflow-anchor: none;
   padding: 16px 16px 32px;
+}
+.openkino-agent-transcript {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 /* Long chats: turns away from the tail skip style and layout until scrolled near, so toggling,
    resizing or showing the panel only lays out what is on screen. The tail stays fully laid out so
-   sticking to the end lands on real heights; native scroll anchoring absorbs turns above the
-   viewport settling to their real height. */
-.openkino-agent-viewport > :nth-last-child(n + 9) {
+   the bottom and the reader's chosen row can be aligned after reflow. */
+.openkino-agent-transcript > :nth-last-child(n + 9) {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }

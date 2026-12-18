@@ -1,17 +1,7 @@
 import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
 import { desktopCopy, type DesktopCopy } from '../../../../packages/shared/i18n/desktop-copy';
 import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
-import {
-  Fragment,
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Download, LogIn, RotateCcw, X } from 'lucide-react';
 import {
   LOCAL_AGENT_NAMES,
@@ -27,14 +17,7 @@ import { AgentStalledLine, AgentWorkingLine } from './AgentActivity';
 import { AgentChatFindBar, AgentFindQueryContext, useAgentChatFind } from './AgentChatFind';
 import { hasReplyWidget } from '../../../../packages/shared/ipc/agent-widget';
 import { AgentLink, AssistantMessage, UserMessage, turnWaitedMs } from './AgentMessageParts';
-import {
-  distanceFromBottom,
-  geometryOf,
-  nextFollowingEnd,
-  readerGestureLeavesEnd,
-  shouldShowJumpToLatest,
-  type ReaderGesture,
-} from './autoscroll';
+import { useTranscriptScroll } from './use-transcript-scroll';
 
 const DATE_GAP_MS = 30 * 60 * 1000;
 const dateFormat = (locale: DesktopLocale) =>
@@ -689,52 +672,7 @@ export function AgentMessageList({
 }) {
   const copy = useDesktopCopy();
   const frame = useRef<HTMLDivElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
-  const lastScroll = useRef({ top: 0, distance: 0 });
-  const wasRunning = useRef(state.running);
-  const [showJump, setShowJump] = useState(false);
-  const remember = (element: HTMLDivElement) => {
-    const geometry = geometryOf(element);
-    lastScroll.current = { top: geometry.scrollTop, distance: distanceFromBottom(geometry) };
-    setShowJump(shouldShowJumpToLatest(following.current, geometry));
-  };
-  useLayoutEffect(() => {
-    const element = viewport.current!;
-    // Starting a turn is the reader asking to watch it; a queued send landing mid-read is not.
-    if (state.running && !wasRunning.current) following.current = true;
-    wasRunning.current = state.running;
-    if (following.current) element.scrollTop = element.scrollHeight;
-    remember(element);
-  }, [state.messages, state.running, state.error]);
-  const onScroll = () => {
-    const element = viewport.current!;
-    following.current = nextFollowingEnd({
-      following: following.current,
-      geometry: geometryOf(element),
-      previousScrollTop: lastScroll.current.top,
-      previousDistanceFromEnd: lastScroll.current.distance,
-    });
-    remember(element);
-  };
-  // Runs ahead of the scroll event so a streaming update cannot pull the first tick back down.
-  const onGesture = (gesture: ReaderGesture) => {
-    if (following.current && readerGestureLeavesEnd(gesture, geometryOf(viewport.current!))) following.current = false;
-  };
-  const toBottom = () => {
-    following.current = true;
-    setShowJump(false);
-    viewport.current!.scrollTo({ top: viewport.current!.scrollHeight, behavior: 'smooth' });
-  };
-  // A jump is a reader moving away from the tail, so streaming output must not pull it back.
-  const revealMatch = useCallback((mark: HTMLElement) => {
-    const element = viewport.current!;
-    following.current = false;
-    const view = element.getBoundingClientRect();
-    const target = mark.getBoundingClientRect();
-    element.scrollTop += target.top - view.top - (view.height - target.height) / 2;
-    remember(element);
-  }, []);
+  const { viewport, content, showJump, toBottom, revealMatch } = useTranscriptScroll(state.sessionId);
   const find = useAgentChatFind({ frameRef: frame, viewportRef: viewport, onRevealMatch: revealMatch });
   // Stable, so a parent re-render (Cmd+J, panel resize, canvas edits) skips every finished turn.
   const locateRef = useRef(onLocate);
@@ -760,58 +698,53 @@ export function AgentMessageList({
         />
       )}
       {/* Focusable so clicking the transcript keeps focus in the panel and ⌘F still finds. */}
-      <div
-        className='openkino-agent-viewport'
-        ref={viewport}
-        tabIndex={-1}
-        onScroll={onScroll}
-        onWheel={event => onGesture({ kind: 'wheel', deltaY: event.deltaY, zoom: event.ctrlKey })}
-        onKeyDown={event => onGesture({ kind: 'key', key: event.key, shift: event.shiftKey })}
-      >
-        {state.messages.length === 0 && !state.running && empty}
-        <AgentFindQueryContext.Provider value={find.activeQuery}>
-          <Transcript
-            chatId={state.sessionId}
-            messages={messages}
-            activeTurn={state.running ? state.activeTurn : undefined}
-            actions={actions}
-            project={project}
-            onLocate={locate}
-          />
-        </AgentFindQueryContext.Provider>
-        {state.running && state.starting && (
-          <div
-            className='openkino-agent-working'
-            role='status'
-            data-testid='agent-starting'
-            data-request-id={state.starting}
-          >
-            {copy.agentStarting}
-          </div>
-        )}
-        {working && (
-          <AgentWorkingLine
-            {...working}
-            tip={
-              copy.agentTips[state.messages.filter(message => message.role === 'user').length % copy.agentTips.length]
-            }
-          />
-        )}
-        {state.error &&
-          (agentErrorRecovery(state.error).kind === 'component' && agentComponent(state.source) ? (
-            <AgentComponentCard state={state} actions={actions} />
-          ) : (
-            <AgentErrorCard state={state} actions={actions} onPlatformSignIn={onPlatformSignIn} />
-          ))}
-        {!state.error && !state.running && onPlatformSignIn && needsPlatformSignIn(state) && (
-          <PlatformSignInCard state={state} actions={actions} onPlatformSignIn={onPlatformSignIn} />
-        )}
-        {state.notice && !state.error && (
-          <div className='openkino-agent-error-card' role='status' data-testid='agent-notice'>
-            <div className='openkino-agent-error-text'>{state.notice}</div>
-          </div>
-        )}
-        {state.running && state.stalled && <AgentStalledLine since={state.stalled.since} />}
+      <div className='openkino-agent-viewport' ref={viewport} tabIndex={-1}>
+        <div className='openkino-agent-transcript' ref={content}>
+          {state.messages.length === 0 && !state.running && empty}
+          <AgentFindQueryContext.Provider value={find.activeQuery}>
+            <Transcript
+              chatId={state.sessionId}
+              messages={messages}
+              activeTurn={state.running ? state.activeTurn : undefined}
+              actions={actions}
+              project={project}
+              onLocate={locate}
+            />
+          </AgentFindQueryContext.Provider>
+          {state.running && state.starting && (
+            <div
+              className='openkino-agent-working'
+              role='status'
+              data-testid='agent-starting'
+              data-request-id={state.starting}
+            >
+              {copy.agentStarting}
+            </div>
+          )}
+          {working && (
+            <AgentWorkingLine
+              {...working}
+              tip={
+                copy.agentTips[state.messages.filter(message => message.role === 'user').length % copy.agentTips.length]
+              }
+            />
+          )}
+          {state.error &&
+            (agentErrorRecovery(state.error).kind === 'component' && agentComponent(state.source) ? (
+              <AgentComponentCard state={state} actions={actions} />
+            ) : (
+              <AgentErrorCard state={state} actions={actions} onPlatformSignIn={onPlatformSignIn} />
+            ))}
+          {!state.error && !state.running && onPlatformSignIn && needsPlatformSignIn(state) && (
+            <PlatformSignInCard state={state} actions={actions} onPlatformSignIn={onPlatformSignIn} />
+          )}
+          {state.notice && !state.error && (
+            <div className='openkino-agent-error-card' role='status' data-testid='agent-notice'>
+              <div className='openkino-agent-error-text'>{state.notice}</div>
+            </div>
+          )}
+          {state.running && state.stalled && <AgentStalledLine since={state.stalled.since} />}
+        </div>
       </div>
       <button
         type='button'
