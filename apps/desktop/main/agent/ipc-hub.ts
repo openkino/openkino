@@ -612,6 +612,8 @@ export function createAgentChatService({
   const pendingDisposals = new Set<string>();
   const runtimeFor = async (projectId: string, chatId: string) => {
     const chat = await chats.state(projectId, chatId);
+    if (runtimeProjects.has(chatId) && runtimeProjects.get(chatId) !== projectId)
+      throw Error('This chat belongs to another project.');
     // A chat back in use must not lose its adapter when an earlier call finishes.
     pendingDisposals.delete(chatId);
     let runtime = runtimes.get(chatId);

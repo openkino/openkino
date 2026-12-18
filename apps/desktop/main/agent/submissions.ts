@@ -12,7 +12,14 @@ import type { ExternalSendResult } from './ipc-hub';
 
 const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 const digest = (value: unknown) => sha(JSON.stringify(value));
-type FileSnapshot = { name: string; mimeType: string; path: string; digest: string; attachmentId: string };
+type FileSnapshot = {
+  index: number;
+  name: string;
+  mimeType: string;
+  path: string;
+  digest: string;
+  attachmentId: string;
+};
 type Staged = Omit<AgentDraft, 'attachments' | 'references'> & {
   scope: string;
   digest: string;
@@ -35,10 +42,10 @@ function stamp(file: FileSnapshot) {
   try {
     const stat = lstatSync(file.path, { bigint: true });
     if (!stat.isFile() || !(stat.mode & 0o400n) || stat.nlink !== 1n || realpathSync(file.path) !== resolve(file.path))
-      throw unavailable(file.name);
+      throw unavailable(`#${file.index + 1} ${file.name}`);
     return [stat.ino, stat.size, stat.ctimeNs].join('/');
   } catch {
-    throw unavailable(file.name);
+    throw unavailable(`#${file.index + 1} ${file.name}`);
   }
 }
 
@@ -82,7 +89,12 @@ export class AgentSubmissions {
     const { id, text, references = [], attachments = [], draft: document } = draft;
     if (!/^[0-9a-f-]{36}$/i.test(id) || this.pending.has(id)) throw unavailable('request');
     const scope = this.scope(projectId, chatId);
-    const unique = [...new Map(references.map(r => [r.nodeId, r])).values()];
+    const seen = new Set<string>();
+    const unique = references.filter(ref => {
+      if (seen.has(ref.nodeId)) return false;
+      seen.add(ref.nodeId);
+      return true;
+    });
     if (document) {
       const parts = document.parts;
       const missing = parts.find(p => p.type === 'unresolved-reference');
@@ -104,7 +116,8 @@ export class AgentSubmissions {
     const refs = this.versions(projectId, unique);
     if ((await this.chats.state(projectId, chatId)).sessionId !== chatId) throw unavailable('chat');
     const saved = await this.chats.saveAttachments(projectId, chatId, attachments);
-    const files = saved.map(({ name, mimeType, path, data }) => ({
+    const files = saved.map(({ name, mimeType, path, data }, index) => ({
+      index,
       name,
       mimeType,
       path,
@@ -113,8 +126,13 @@ export class AgentSubmissions {
     }));
     const value = { id, scope, text, references: refs, draft: document, files };
     const item = { ...value, digest: digest(value) };
-    this.validate(item, projectId, chatId);
-    if (this.pending.has(id)) throw unavailable('request');
+    try {
+      this.validate(item, projectId, chatId);
+      if (this.pending.has(id)) throw unavailable('request');
+    } catch (error) {
+      await Promise.all(files.map(file => rm(file.path, { force: true })));
+      throw error;
+    }
     this.pending.set(id, item);
     return { id, digest: item.digest };
   }
@@ -157,9 +175,10 @@ export class AgentSubmissions {
             const attachments = await Promise.all(
               item.files.map(async (file, i) => {
                 const bytes = await readFile(file.path).catch(() => {
-                  throw unavailable(file.name);
+                  throw unavailable(`#${file.index + 1} ${file.name}`);
                 });
-                if (sha(bytes) !== file.digest || stamp(file) !== stamps[i]) throw unavailable(file.name);
+                if (sha(bytes) !== file.digest || stamp(file) !== stamps[i])
+                  throw unavailable(`#${file.index + 1} ${file.name}`);
                 return { ...file, data: bytes.toString('base64') };
               }),
             );
