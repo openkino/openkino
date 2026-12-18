@@ -3,6 +3,13 @@ const path = require('node:path'),
   fs = require('node:fs');
 module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing, layers }) => {
   const { params: p, fixture: f } = test;
+  // Carry the source machine's identity with the first frame, including
+  // when the capture is replayed by a non-macOS worker.
+  const build =
+    process.platform === 'darwin'
+      ? require('node:child_process').execFileSync('/usr/bin/sw_vers', ['-buildVersion'], { encoding: 'utf8' }).trim()
+      : 'unknown';
+  const renderer = [process.platform, process.arch, build, process.versions.electron].join('/');
   await wait(450);
   const panel = { x: 1127, y: 0, width: 385, height: 949 };
   await run(() => {
@@ -90,7 +97,14 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       b = Buffer.allocUnsafe(a.length / 4);
     for (let i = 0; i < b.length; i++) b[i] = a[i * 4 + 1];
     const zip = deflateRawSync(b, { level: 1 });
-    frames.push({ kind, encodeStart, t: Date.now(), size: b.length, len: zip.length });
+    frames.push({
+      renderer: frames.length ? undefined : renderer,
+      kind,
+      encodeStart,
+      t: Date.now(),
+      size: b.length,
+      len: zip.length,
+    });
     fs.writeSync(fd, zip);
   }
 

@@ -4,10 +4,17 @@ import { join } from 'node:path';
 const masks = JSON.parse(readFileSync(new URL('ink.json', import.meta.url)));
 const read = (dir, f) => JSON.parse(readFileSync(join(dir, f + '.json')));
 
-function regions(d) {
+// The ordinary and alternate masks are frozen at review time. Select once
+// from capture metadata, never by fitting the observed pixels.
+const text25G342 = JSON.parse(readFileSync(new URL('ink-25G342-2x.json', import.meta.url)));
+
+function regions(d, renderer) {
   const w = 385 * d,
     base = inflateSync(Buffer.from(masks['idle' + d], 'base64'));
   const typed = d === 2 ? inflateSync(Buffer.from(masks.typing2, 'base64')) : base;
+
+  const text =
+    d === 2 && renderer === 'darwin/arm64/25G342/44.3.0' ? inflateSync(Buffer.from(text25G342, 'base64')) : base;
 
   function area(name, mask, x0, x1, y0, y1, threshold) {
     const lines = [];
@@ -37,9 +44,9 @@ function regions(d) {
     area('send', m, y, 373, 893, 933, 95),
   ];
   return {
-    body: area('body', base, 12, 366, 104, 732, 95),
+    body: area('body', text, 12, 366, 104, 732, 95),
     fixed: [
-      area('header', base, 14, 213, 65, 88, 95),
+      area('header', text, 14, 213, 65, 88, 95),
       area('left', null, 0, 1, 82, 909, 38),
       area('right', null, 381 - 1 / d, 381, 82, 909, d === 1 ? 32 : 38),
     ],
@@ -85,8 +92,8 @@ function score(img, w, region, dy = 0) {
   return { name: region.name, total, lost, missing: lost / total, worst, line };
 }
 
-export function detector(d, limits) {
-  const { body, fixed, buttons } = regions(d),
+export function detector(d, limits, renderer) {
+  const { body, fixed, buttons } = regions(d, renderer),
     w = 385 * d;
   return (img, frame, offsets, states) => {
     if (img.length !== w * 949 * d) throw Error('Incomplete frame');
@@ -135,7 +142,7 @@ export function pixels(dir, d, limits) {
 export function controls(dir, fixture, faults) {
   const m = read(dir, 'frames')[0],
     img = inflateRawSync(readFileSync(join(dir, 'frames.bin')).subarray(0, m.len));
-  const detect = detector(2, fixture.pixels);
+  const detect = detector(2, fixture.pixels, m.renderer);
   const output = {};
   for (const [frame, kind] of ['original', ...faults, 'caret'].entries()) {
     const copy = Buffer.from(img);

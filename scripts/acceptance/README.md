@@ -275,3 +275,23 @@ unavailable infrastructure. Before enabling merges run a deliberately
 incomplete candidate and a complete one on a temporary protected branch.
 Confirm the former cannot land and the latter is authorized only for the
 verified tree. Reorder the queue or move the base to invalidate prior results.
+
+### Replaying the 2x text calibration
+
+Use the capture host, including when a different OS replays the shared
+frames. The first frame records OS, CPU, system build and Electron version.
+The macOS arm64 25G342 / Electron 44.3.0 capture uses a separate frozen
+header and body mask at 2x. Other captures retain the original calibration.
+Both use the same 1-pixel tolerance, 5% area and 10% line limits, button
+masks, side borders and negative controls. Never select a profile by its
+score or derive a mask from the current run.
+
+The additional mask comes from the visually inspected synthetic direct-open
+R01-D10S first frame in Actions run 50344065691, artifact 17248332729.
+The uncompressed 770 × 1898 green channel has SHA-256
+`3f342b16cedddb1b771843bc821d62d162e5b8df92724b83d04473cc5939b55d`.
+Apply only the body and header predicates in masks.mjs at 2x to that frame
+(65,940 and 4,392 foreground pixels), then deflate the binary plane at level
+9 and encode as base64. Review the source, compare the earlier calibration,
+and replay half-line, missing-band, empty composer and caret controls before
+approving any changes. Keep the reference policy pinned independently.
