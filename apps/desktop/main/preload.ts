@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld(
     {
       desktopId: process.argv.find(value => value.startsWith('--studio-desktop-id='))?.split('=')[1],
       platform: process.platform,
+      canvasInsertion: process.argv.includes('--studio-canvas-insertion'),
+      restoreCanvas: process.argv.includes('--studio-restore-canvas'),
       projectActivity: process.argv.includes('--studio-project-activity'),
     },
   ),

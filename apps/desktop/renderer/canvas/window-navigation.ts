@@ -14,9 +14,9 @@ export interface WindowNavigation {
 
 /** sessionStorage survives renderer reloads but belongs to this window only.
  * The native window still owns the project; never restore project data here. */
-export function readWindowNavigation(): WindowNavigation {
+export function readWindowNavigation(restoreCanvas = false): WindowNavigation {
   if (globalThis.__OPENKINO_MEDIA_BASE__) return { homeOpen: false, agentOpen: false, homeSection: 'home', tabs: [] };
-  const fallback: WindowNavigation = { homeOpen: true, agentOpen: false, homeSection: 'home', tabs: [] };
+  const fallback: WindowNavigation = { homeOpen: !restoreCanvas, agentOpen: false, homeSection: 'home', tabs: [] };
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (!value || typeof value !== 'object') return fallback;

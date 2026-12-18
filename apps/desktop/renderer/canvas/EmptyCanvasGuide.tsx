@@ -107,6 +107,7 @@ export function EmptyCanvasSuggestion({ onTask }: { onTask: (text: string) => vo
   if (dismissed || !claimed) return null;
   return (
     <div
+      data-canvas-overlay='ignore'
       className='empty-agent-suggestion canvas-overlay'
       onPointerDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}

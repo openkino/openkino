@@ -43,7 +43,7 @@ import type {
 } from '../../../packages/shared/ipc/types';
 import { createNode, defaultConfig, duplicateNodes } from '../../../packages/shared/domain/domain';
 import { MOCK_PROVIDER_ENABLED } from '../../../packages/shared/models/mock-provider';
-import { isFolder, placeNewNodesIn } from '../../../packages/shared/domain/folders';
+import { folderPath, folderProjection, isFolder, placeNewNodesIn } from '../../../packages/shared/domain/folders';
 import { screenToWorld } from '../../../packages/shared/domain/geometry';
 import { CanvasHtmlPreview, type WebpageOutput } from './canvas/CanvasHtmlCard';
 import { EditsDrawer, QuickOpenEditShortcut } from './canvas/EditsDrawer';
@@ -52,7 +52,7 @@ import { useImageNodeFit } from './canvas/use-image-node-fit';
 import { shareUnchanged } from './canvas/project-sharing';
 import { effectiveMediaNode, primaryMedia } from '../../../packages/shared/media/media-slot';
 import { fitViewport } from '../../../packages/shared/domain/geometry';
-import { agentFollowTarget, glidePlan } from '../../../packages/shared/ipc/agent-follow';
+import { glidePlan } from '../../../packages/shared/ipc/agent-follow';
 import { useAgentCursorTarget } from './agent-chat/agent-presence/AgentPresence';
 import { projectSaveError } from '../../../packages/shared/domain/project-save-error';
 import { Canvas, agentFileTask } from './canvas/Canvas';
@@ -84,12 +84,15 @@ import { BuildInfo } from './shell/BuildInfo';
 import type { HistorySelection } from '../../../packages/shared/domain/history';
 import { canvasDownloadAssets, downloadNotice } from '../../../packages/shared/domain/downloads';
 import { createPinCommand, nodePins } from '../../../packages/shared/domain/pins';
-import { recordViewport, takePreviousViewport } from './canvas/viewport-history';
+import { recordViewport, takePreviousViewport, type ViewBookmark } from './canvas/viewport-history';
 import { derivedMediaCommand } from '../../../packages/shared/media/media-edits';
 import { configuredGeneration } from './generation/generation-preferences';
 import type { GenerationSetupIntent } from '../../../packages/shared/models/generation-ui';
 import { duplicateOffsetNearSource, placeMediaGroup } from '../../../packages/shared/media/media-placement';
-import { placeCanvasOutputs } from '../../../packages/shared/domain/canvas-output-placement';
+import { fittedMediaSize } from '../../../packages/shared/media/image-node-fit';
+import { FOLDER_CARD } from '../../../packages/shared/domain/folders';
+import type { BeginInsertion, Insertion } from './canvas/use-canvas-insertion';
+import { textNodeHeight } from '../../../packages/shared/media/text-layout';
 import { resultBatchProjection } from '../../../packages/shared/domain/result-batch';
 import { visibleSelectionBounds } from './canvas/canvas-spatial';
 import { initialReferenceRole } from '../../../packages/shared/domain/references';
@@ -131,6 +134,7 @@ export function App() {
     },
     [touchRecentNodes],
   );
+  const insertion = useRef<BeginInsertion | null>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const canvasPicking = useElementCanvasPicker(project);
   const [viewport, setViewport] = useState<Viewport>({
@@ -140,11 +144,11 @@ export function App() {
   });
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
-  const viewportHistory = useRef(new Map<string, Viewport[]>());
+  const viewportHistory = useRef(new Map<string, ViewBookmark[]>());
   const [, setViewportHistoryVersion] = useState(0);
   const importingMedia = useRef(false);
   const [mediaImporting, setMediaImporting] = useState(false);
-  const [initialNavigation] = useState(readWindowNavigation);
+  const [initialNavigation] = useState(() => readWindowNavigation(window.studio?.restoreCanvas));
   // In Codex the browser canvas sits beside Codex itself, the Agent there: OpenKino's own Agent panel and entries stay hidden.
   const browserCanvas = Boolean(globalThis.__OPENKINO_MEDIA_BASE__);
   const [agentPanelOpen, setAgentOpen] = useState(initialNavigation.agentOpen);
@@ -153,6 +157,13 @@ export function App() {
   const [agentRunning, setAgentRunning] = useState(false);
   const agentCursor = useAgentCursorTarget(project?.id, agentRunning);
   const [agentFocusRequest, setAgentFocusRequest] = useState(0);
+  // Restoring the initial window used to mount the panel on Home before
+  // showing the canvas. Keep that one warm-up, without flashing Home or
+  // loading a chat adapter for subsequent switches to collapsed projects.
+  const [warmingRestore, setWarmingRestore] = useState(Boolean(window.studio?.restoreCanvas));
+  useEffect(() => {
+    if (project?.id) setWarmingRestore(false);
+  }, [project?.id]);
   const [homeOpen, setHomeOpen] = useState(initialNavigation.homeOpen);
   const [homeSection, setHomeSection] = useState(initialNavigation.homeSection);
   // The window's project tabs (ids, strip order). Showing a project's canvas opens its tab.
@@ -525,10 +536,9 @@ export function App() {
     return () => clearTimeout(timer);
   }, [locatedNode]);
   const viewportTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Agent follow: the last user pan/zoom wins over a glide, and a glide yields to it.
-  const userViewAt = useRef(0);
+  // Only an explicit navigation request can move this window.
+  const [agentResult, setAgentResult] = useState<{ projectId: string; nodeIds: string[] }>();
   const glideFrame = useRef(0);
-  const agentFollow = useRef<(nodeIds: string[]) => void>(undefined);
   const pendingViewport = useRef<{ projectId: string; viewport: Viewport; save?: Promise<boolean> }>(undefined);
   const nativeNavigation = useRef<(p: Project, nodeId: string) => void>(() => {});
   const notify = useCallback((message: AppNotice) => setNotice(message), []);
@@ -555,6 +565,7 @@ export function App() {
       setLocatedNode(undefined);
       // Editor IDs and pending actions belong to the old project. A
       // leftover openEdit would also suspend the new project's canvas.
+      setAgentResult(undefined);
       updateAgentView({ type: 'projectChanged' });
       setEditIntent(undefined);
       setEdit(undefined);
@@ -619,6 +630,15 @@ export function App() {
           (expected && expected.projectId !== boundProjectId)
         )
           throw new Error('画布已切换；旧编辑未应用到其他项目。');
+        if (command.type === 'dismiss_failed_slot') {
+          const before = projectRef.current;
+          if (
+            !(await flushProjectDrafts(boundProjectId)) ||
+            projectRef.current.id !== boundProjectId ||
+            projectRef.current.createdAt !== before.createdAt
+          )
+            throw new Error('请先确认原画布及未保存的输入');
+        }
         if (command.type === 'delete_nodes') {
           const snapshot = projectRef.current;
           if (!(await nodeDeletion.confirmDeletion(snapshot, command.ids))) return;
@@ -631,7 +651,10 @@ export function App() {
           viewFolderRef.current ? placeNewNodesIn(command, viewFolderRef.current) : command,
           expected ?? { projectId: boundProjectId },
         );
-        if (projectRef.current?.id === p.id) receive(p);
+        if (projectRef.current?.id === p.id) {
+          receive(p);
+          if (command.type === 'dismiss_failed_slot') setSelection(ids => ids.filter(id => id !== command.nodeId));
+        }
         return p;
       } catch (e) {
         notify(projectSaveError(e));
@@ -666,7 +689,6 @@ export function App() {
       const projectId = projectRef.current?.id;
       if (!projectId) return;
       cancelAnimationFrame(glideFrame.current);
-      userViewAt.current = performance.now();
       viewportRef.current = v;
       setViewport(v);
       const pending = { projectId, viewport: v };
@@ -990,6 +1012,8 @@ export function App() {
       textStyle?: 'sticky',
     ) => {
       const projectId = projectRef.current?.id;
+      const request = insertion.current?.(centered, kind !== 'html');
+      if (!request) return;
       const n: CanvasNode = createNode(kind, x, y);
       if (kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'text') n.title = copy[kind];
       // Text keeps createNode's article column; the reducer derives its height.
@@ -1002,16 +1026,13 @@ export function App() {
         n.noteColor = 'yellow';
         n.title = '便签';
         n.width = 240;
-        n.height = 220;
+        n.height = textNodeHeight(n);
       }
       n.y -= n.height / 2;
       if (centered) n.x -= n.width / 2;
       if (n.config && settings) n.config = configuredGeneration(kind, settings);
       else if (n.config && canvasLinkScheme === 'openkino') n.config = defaultConfig(kind, true);
-      // A node dropped at an explicit click stays where the user put it; toolbar
-      // and connector creation take the shared placement used by Agents.
-      const autoPlace = centered || sourceIds.length > 0;
-      const commands: Command[] = [{ type: 'create_node', node: n, ...(autoPlace ? { autoPlace: true } : {}) }];
+      const commands: Command[] = [{ type: 'create_node', node: n }];
       if (!['group', 'playlist', 'stack'].includes(kind))
         sourceIds.forEach(source => {
           const sourceNode = projectRef.current?.nodes.find(node => node.id === source);
@@ -1042,22 +1063,34 @@ export function App() {
         });
       const current = projectRef.current;
       if (!current || current.id !== projectId) return undefined;
-      const saved = await dispatch({ type: 'batch', commands: placeCanvasOutputs(current, commands, undefined, n.id) });
+      const saved = await dispatch({ type: 'batch', commands, ...(request.intent ? { insert: request.intent } : {}) });
       if (!saved || saved.id !== projectId || projectRef.current?.id !== projectId) return undefined;
-      setSelection([n.id]);
-      return saved.nodes.find(node => node.id === n.id);
+      const created = saved.nodes.find(node => node.id === n.id);
+      if (created && request.valid()) {
+        setSelection([n.id]);
+        request.reveal([created]);
+      }
+      return created;
     },
     [copy, dispatch, settings],
   );
+  const revealInserted = useCallback((request: Insertion, saved: Project, ids: string[]) => {
+    if (!request.valid() || saved.id !== projectRef.current?.id) return;
+    const index = new Map(saved.nodes.map(n => [n.id, n]));
+    const nodes = ids.flatMap(id => index.get(id) ?? []);
+    if (!nodes.length) return;
+    setSelection(nodes.map(n => n.id));
+    request.reveal(nodes);
+  }, []);
   const addAssets = useCallback(
-    async (assets: MediaAsset[], point?: { x: number; y: number }, mediaOrigin?: 'upload') => {
-      if (!assets.length) return;
-      const projectId = projectRef.current?.id;
-      const placementViewport = viewportRef.current;
-      const location = point ?? {
-        x: ((drawer ? 400 : 230) - placementViewport.x) / placementViewport.zoom,
-        y: (200 - placementViewport.y) / placementViewport.zoom,
-      };
+    async (
+      assets: MediaAsset[],
+      point?: { x: number; y: number },
+      mediaOrigin?: 'upload',
+      request = insertion.current?.(!point),
+    ) => {
+      if (!assets.length || !request) return;
+      const location = point ?? screenToWorld({ x: 0, y: 0 }, viewportRef.current);
       const media = assets.flatMap(asset => (asset.kind === 'model' ? [] : [{ ...asset, kind: asset.kind }]));
       if (!media.length) return;
       const prepared = media.map(asset => {
@@ -1079,61 +1112,25 @@ export function App() {
           n.mediaOrigin = resolvedOrigin;
           n.title = asset.name.replace(/\.[^.]+$/, '') || asset.name;
         }
-        if (asset.width && asset.height) {
-          if (n.mediaOrigin === 'upload') {
-            n.height = 200;
-            n.width = (n.height * asset.width) / asset.height;
-          } else {
-            n.height = (n.width * asset.height) / asset.width;
-          }
-        }
+        Object.assign(n, fittedMediaSize(asset));
+        if (n.kind === 'text') n.height = textNodeHeight(n);
         return n;
       });
-      const agentWidth = agentOpen
-        ? (document.querySelector('.haha-agent')?.getBoundingClientRect().width ?? DEFAULT_AGENT_WIDTH)
-        : 0;
-      const maxRight = (window.innerWidth - agentWidth - 48 - placementViewport.x) / placementViewport.zoom;
-      const nodes = placeMediaGroup(prepared, projectRef.current?.nodes ?? [], maxRight);
+      // Pack only the incoming set. Its bounding box is positioned once by the writer.
+      const nodes = placeMediaGroup(prepared, []);
       const result = await dispatch({
         type: 'batch',
-        commands: nodes.map(node => ({ type: 'create_node', node, autoPlace: true })),
+        ...(request.intent ? { insert: request.intent } : {}),
+        commands: nodes.map(node => ({ type: 'create_node', node })),
       });
-      if (result && result.id === projectId && projectRef.current?.id === projectId) {
-        setSelection(nodes.map(n => n.id));
-        // Automatic placement resolves positions at commit; locate the saved nodes.
-        const savedById = new Map(result.nodes.map(node => [node.id, node]));
-        const placedNodes = nodes.map(node => savedById.get(node.id) ?? node);
-        const drawerRight = drawer ? document.querySelector('.drawer')?.getBoundingClientRect().right || 380 : 0;
-        const right = window.innerWidth - agentWidth;
-        const visible = placedNodes.every(node => {
-          const left = node.x * placementViewport.zoom + placementViewport.x;
-          const top = node.y * placementViewport.zoom + placementViewport.y;
-          return (
-            left >= drawerRight + 24 &&
-            left + node.width * placementViewport.zoom <= right - 24 &&
-            top >= 96 &&
-            top + node.height * placementViewport.zoom <= window.innerHeight - 64
-          );
-        });
-        const currentViewport = viewportRef.current;
-        if (
-          !visible &&
-          right - drawerRight > 0 &&
-          currentViewport.x === placementViewport.x &&
-          currentViewport.y === placementViewport.y &&
-          currentViewport.zoom === placementViewport.zoom
-        ) {
-          const fitted = fitViewport(
-            placedNodes,
-            { width: right - drawerRight, height: window.innerHeight },
-            96,
-            Math.min(placementViewport.zoom, 2),
-          );
-          changeView({ ...fitted, x: fitted.x + drawerRight });
-        }
-      }
+      if (result)
+        revealInserted(
+          request,
+          result,
+          nodes.map(n => n.id),
+        );
     },
-    [agentOpen, changeView, dispatch, drawer, settings, receive],
+    [dispatch, settings, revealInserted],
   );
   const uploadingNodes = useRef(new Set<string>());
   const importMedia = useCallback(
@@ -1144,6 +1141,9 @@ export function App() {
         notify('素材仍在导入，请稍候再试。');
         return;
       }
+      const request = insertion.current?.(!point);
+      if (!request) return;
+      const folder = viewFolderRef.current;
       importingMedia.current = true;
       setMediaImporting(true);
       // Own the whole renderer continuation, not only its first native IPC.
@@ -1151,31 +1151,36 @@ export function App() {
       try {
         finish = registerProjectDraft(projectId, 'canvas-import:' + uid(), async () => false);
         if (!paths) {
-          await addAssets(await window.studio.importMedia(), point, 'upload');
+          const imported = await window.studio.importMedia();
+          if (projectRef.current?.id === projectId && viewFolderRef.current === folder)
+            await addAssets(imported, point, 'upload', request);
           return;
         }
         const mediaExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'mov', 'webm']);
         const mediaOnly = paths.every(file => mediaExtensions.has(file.split('.').at(-1)?.toLowerCase() ?? ''));
         if (mediaOnly) {
-          await addAssets(await window.studio.importPaths(paths), point, 'upload');
+          const imported = await window.studio.importPaths(paths);
+          if (projectRef.current?.id === projectId && viewFolderRef.current === folder)
+            await addAssets(imported, point, 'upload', request);
           return;
         }
-        const location = point ?? {
-          x: ((drawer ? 400 : 230) - viewportRef.current.x) / viewportRef.current.zoom,
-          y: (200 - viewportRef.current.y) / viewportRef.current.zoom,
-        };
+        const location = point ?? screenToWorld({ x: 0, y: 0 }, viewportRef.current);
         const result = await window.studio.importCanvasFiles({
           projectId,
           operationId: uid(),
           paths,
           x: location.x,
           y: location.y,
-          parentId: viewFolderRef.current,
+          parentId: folder,
+          insert: request.intent,
         });
         if (result.rejected.length) notify({ rejected: result.rejected, showFormats: true });
         if (result.nodeIds.length) {
-          setSelection(result.nodeIds);
-          receive(await window.studio.loadProject());
+          if (projectRef.current?.id !== projectId) return;
+          const saved = await window.studio.loadProject();
+          if (saved.id !== projectId || projectRef.current?.id !== projectId) return;
+          receive(saved);
+          revealInserted(request, saved, result.nodeIds);
         }
       } catch (e) {
         if (String(e).includes(SCANNED_PDF_TEXT_ERROR) && paths?.length) {
@@ -1195,15 +1200,16 @@ export function App() {
         setMediaImporting(false);
       }
     },
-    [addAssets, notify, project?.id],
+    [addAssets, notify, project?.id, receive, revealInserted],
   );
   const pasteClipboardResource = useCallback(
-    async (point: { x: number; y: number }) => {
+    async (point: { x: number; y: number }, request: Insertion) => {
       const projectId = projectRef.current?.id;
       if (!projectId) return { kind: 'empty' as const };
       const finish = registerProjectDraft(projectId, 'canvas-paste-image:' + uid(), async () => false);
       try {
         const result = await window.studio.pasteClipboardResource({
+          insert: request.intent,
           projectId,
           operationId: uid(),
           x: point.x,
@@ -1216,7 +1222,13 @@ export function App() {
         }
         if (result.kind === 'imported') {
           if (result.rejected.length) notify({ rejected: result.rejected, showFormats: false });
-          if (result.nodeIds.length && projectRef.current?.id === projectId) receive(await window.studio.loadProject());
+          if (result.nodeIds.length && projectRef.current?.id === projectId) {
+            const saved = await window.studio.loadProject();
+            if (saved.id === projectId && projectRef.current?.id === projectId) {
+              receive(saved);
+              revealInserted(request, saved, result.nodeIds);
+            }
+          }
           return result;
         }
         return { kind: result.kind };
@@ -1224,7 +1236,7 @@ export function App() {
         finish();
       }
     },
-    [notify, receive],
+    [notify, receive, revealInserted],
   );
   const visibleCanvas = (includeDrawer: boolean) => {
     const workspace = workspaceRef.current?.getBoundingClientRect();
@@ -1267,23 +1279,8 @@ export function App() {
       glideTo(to, { pullBack: false, center: { x: (visible.left + visible.width) / 2, y: window.innerHeight / 2 } });
     else changeView(to);
   };
-  agentFollow.current = nodeIds => {
-    const p = projectRef.current;
-    if (!p || homeOpen || performance.now() - userViewAt.current < 3000) return;
-    const nodes = p.nodes.filter(node => nodeIds.includes(node.id));
-    const visible = visibleCanvas(Boolean(drawer && drawer !== 'search'));
-    const to = agentFollowTarget(viewportRef.current, nodes, {
-      left: visible.left,
-      width: visible.width,
-      height: window.innerHeight,
-    });
-    if (!to) return;
-    glideTo(to, { center: { x: (visible.left + visible.width) / 2, y: window.innerHeight / 2 } }, true);
-  };
 
-  // Animated camera move; persists only the settled view. An Agent glide does not
-  // count as the user's own move, a user-requested locate does.
-  function glideTo(to: Viewport, options: Parameters<typeof glidePlan>[3], agent = false) {
+  function glideTo(to: Viewport, options: Parameters<typeof glidePlan>[3]) {
     const plan = glidePlan(
       viewportRef.current,
       to,
@@ -1299,9 +1296,7 @@ export function App() {
         setViewport(viewportRef.current);
         glideFrame.current = requestAnimationFrame(step);
       } else {
-        const before = userViewAt.current;
         changeView(to);
-        if (agent) userViewAt.current = before;
       }
     };
     glideFrame.current = requestAnimationFrame(step);
@@ -1311,9 +1306,7 @@ export function App() {
     () =>
       window.studio?.onAgentTouched?.((projectId, nodeIds, surface) => {
         if (projectId !== projectRef.current?.id) return;
-        updateAgentView({ type: 'touch', surface, nodeId: nodeIds[0] });
-        if (surface === 'editor') setHomeOpen(false);
-        else agentFollow.current?.(nodeIds);
+        if (surface === 'canvas' && nodeIds.length) setAgentResult({ projectId, nodeIds });
       }),
     [],
   );
@@ -1345,13 +1338,22 @@ export function App() {
       notify({ id: 'canvas.locate.recoveredMedia' });
       return;
     }
-    recordViewport(viewportHistory.current, p.id, viewportRef.current);
+    recordViewport(viewportHistory.current, p.id, viewportRef.current, {
+      selection: [...selectedForRecency.current],
+      folder: viewFolderRef.current,
+      createdAt: p.createdAt,
+    });
     setViewportHistoryVersion(v => v + 1);
     focus([nodeId], p);
     setLocatedNode({ projectId: p.id, nodeId, token: ++locationToken.current });
   };
   // A late response must not close a newly opened panel or select another canvas.
-  const locateNode = async (nodeId: string, pinColor?: string, signal?: AbortSignal): Promise<boolean> => {
+  const locateNode = async (
+    nodeId: string,
+    pinColor?: string,
+    signal?: AbortSignal,
+    batch?: string[],
+  ): Promise<boolean> => {
     const source = project;
     if (!source || organizationBusy.current?.epoch === organizationScope.current.epoch || organizationBlocked.current)
       return false;
@@ -1392,6 +1394,7 @@ export function App() {
       if (!valid()) return false;
       if (
         fresh.id !== source.id ||
+        fresh.createdAt !== source.createdAt ||
         fresh.revision < (projectRef.current?.revision ?? 0) ||
         !fresh.nodes.some(node => node.id === nodeId) ||
         !projectRef.current?.nodes.some(node => node.id === nodeId)
@@ -1413,10 +1416,19 @@ export function App() {
       const current = projectRef.current;
       const target = fresh.revision === current.revision ? current : fresh;
       if (target !== current) receive(target);
-      recordViewport(viewportHistory.current, source.id, viewportRef.current);
+      recordViewport(viewportHistory.current, source.id, viewportRef.current, {
+        selection: [...selectedForRecency.current],
+        folder: viewFolderRef.current,
+        createdAt: source.createdAt,
+      });
       setViewportHistoryVersion(v => v + 1);
       // Pin navigation glides so the move is visible; search keeps its instant fit.
-      focus([nodeId], target, Boolean(pinColor));
+      const folder = folderPath(target, nodeId).at(-1)?.id;
+      const visible = withoutWorkFiles(target).nodes;
+      const { hidden } = folderProjection(visible, folder);
+      const live = new Set(visible.filter(n => !hidden.has(n.id)).map(n => n.id));
+      setOpenFolderId(folder);
+      focus(batch?.length ? batch.filter(id => live.has(id)) : [nodeId], target, Boolean(pinColor));
       touchRecentNodes([nodeId]);
       if (drawer === 'search') setDrawer(null);
       setLocatedNode({
@@ -1436,10 +1448,29 @@ export function App() {
   const jumpBack = useCallback(() => {
     const projectId = projectRef.current?.id;
     if (!projectId) return;
+    if (hasProjectDrafts(projectId)) {
+      notify({ id: 'canvas.locate.unsavedDraft' });
+      return;
+    }
     const previous = takePreviousViewport(viewportHistory.current, projectId);
     setViewportHistoryVersion(v => v + 1);
-    if (previous) changeView(previous);
-  }, [changeView]);
+    if (!previous) return;
+    const p = projectRef.current!;
+    if (
+      previous.createdAt !== p.createdAt ||
+      (previous.folder && !p.nodes.some(n => n.id === previous.folder && isFolder(n)))
+    ) {
+      notify({ id: 'canvas.locate.nodeChanged' });
+      return;
+    }
+    const visible = withoutWorkFiles(p).nodes;
+    const { hidden } = folderProjection(visible, previous.folder);
+    const live = new Set(visible.filter(n => !hidden.has(n.id)).map(n => n.id));
+    setOpenFolderId(previous.folder);
+    setLocatedNode(undefined);
+    setSelection(previous.selection.filter(id => live.has(id)));
+    changeView(previous.viewport);
+  }, [changeView, notify]);
   const setNodePin = async (nodeId: string, color: string | null): Promise<boolean> => {
     const source = project;
     if (!source || organizationBusy.current?.epoch === organizationScope.current.epoch || organizationBlocked.current)
@@ -1580,7 +1611,8 @@ export function App() {
     if (project) await downloadAssets(canvasDownloadAssets(project, ids));
   };
   const duplicate = async (ids: string[]) => {
-    if (!project) return;
+    const request = insertion.current?.(false);
+    if (!project || !request) return;
     const projectId = project.id;
     try {
       if (!(await flushProjectDrafts(projectId))) {
@@ -1598,13 +1630,13 @@ export function App() {
         preserveInputs: true,
       });
       if (
-        (await dispatch(copy.command, {
-          projectId,
-          revision: current.revision,
-        })) &&
-        projectRef.current?.id === projectId
+        copy.command.type === 'batch' &&
+        request.intent &&
+        ids.every(id => current.nodes.find(n => n.id === id)?.parentId === viewFolderRef.current)
       )
-        setSelection(copy.nodeIds);
+        copy.command.insert = request.intent;
+      const saved = await dispatch(copy.command, { projectId, revision: current.revision });
+      if (saved) revealInserted(request, saved, copy.nodeIds);
     } catch (error) {
       notify(String(error).replace(/^Error: /, ''));
     }
@@ -1626,17 +1658,22 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       notifyEditError(e);
     }
   };
-  const createEmptyEdit = async (x: number, y: number) => {
-    if (!project) return;
+  const createEmptyEdit = async (x: number, y: number, centered = false) => {
+    const request = insertion.current?.(centered);
+    if (!project || !request) return;
     try {
       const created = (await window.studio.videoEditor?.({
         action: 'create_empty',
         projectId: project.id,
-        x,
-        y,
+        ...(request.intent ? { insert: request.intent } : {}),
+        x: centered ? x - FOLDER_CARD.width / 2 : x,
+        y: y - FOLDER_CARD.height / 2,
         parentId: viewFolderRef.current,
       })) as EditNodeCreated;
-      setSelection([created.nodeId]);
+      if (!request.valid() || projectRef.current?.id !== project.id) return;
+      const saved = await window.studio.loadProject();
+      if (!request.valid() || saved.id !== project.id) return;
+      revealInserted(request, saved, [created.nodeId]);
       return created.nodeId;
     } catch (e) {
       notifyEditError(e);
@@ -2060,9 +2097,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
   const canvasEdits = project.nodes.filter(node => node.edit);
   // An empty edit at the window's centre, opened straight away (rail drawer and ⌘E with no edit yet).
   const createCenteredEdit = () => {
-    const { width, height } = createNode('video');
     const point = screenToWorld({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, viewportRef.current);
-    void createEmptyEdit(point.x - width / 2, point.y - height / 2).then(id => id && setOpenEdit(id));
+    void createEmptyEdit(point.x, point.y, true).then(id => id && setOpenEdit(id));
   };
   return (
     <div
@@ -2402,6 +2438,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         )}
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>
           <Canvas
+            insertion={insertion}
+            agentResult={agentResult?.projectId === project.id ? agentResult.nodeIds : undefined}
+            onReadAgentResult={() => setAgentResult(current => (current === agentResult ? undefined : current))}
             key={project.id}
             agentEditingNodeId={agentRunning ? agentView.editingNodeId : undefined}
             project={project}
@@ -2417,21 +2456,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onShareSelection={() => {
               void openCloudPanel('share', 'publish-selection');
             }}
-            onMusic={
-              canvasLinkScheme === 'openkino'
-                ? () => {
-                    void (async () => {
-                      const projectId = project.id;
-                      const providerSettings = await window.studio.getSettings();
-                      if (projectRef.current?.id !== projectId) return;
-                      const node = createNode('audio');
-                      node.config = configuredGeneration('audio', providerSettings);
-                      const saved = await dispatch({ type: 'create_node', node, autoPlace: true }, { projectId });
-                      if (saved && projectRef.current?.id === projectId) focus([node.id], saved);
-                    })().catch(error => notify(String(error)));
-                  }
-                : undefined
-            }
+            musicEnabled={canvasLinkScheme === 'openkino'}
             onImport={importMedia}
             onPasteResource={pasteClipboardResource}
             onAction={action}
@@ -2460,7 +2485,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             notify={notify}
             onCreateEdit={window.studio.platformFeatures.videoEditor ? ids => void createEdit(ids) : undefined}
             onCreateEmptyEdit={
-              window.studio.platformFeatures.videoEditor ? (x, y) => void createEmptyEdit(x, y) : undefined
+              window.studio.platformFeatures.videoEditor
+                ? (x, y, centered) => void createEmptyEdit(x, y, centered)
+                : undefined
             }
             onAddSubject={targetNodeId => setSubjectPicker({ projectId: project.id, targetNodeId })}
             onOpenSettings={() => openSettings()}
@@ -2713,7 +2740,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         <AgentPanel
           key={project.id}
           focusRequest={agentFocusRequest}
-          warmWhileHidden={homeOpen || agentOpen}
+          warmWhileHidden={homeOpen || agentOpen || warmingRestore}
           visible={!homeOpen && agentOpen && !canvasPicking.active && !historyExpanded}
           entryRequest={agentEntry?.projectId === project.id ? agentEntry : undefined}
           creationRequest={agentCreationRequest?.projectId === project.id ? agentCreationRequest : undefined}

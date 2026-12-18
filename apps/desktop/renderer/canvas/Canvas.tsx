@@ -1,3 +1,5 @@
+import { CanvasOverlay } from './CanvasOverlay';
+import { useCanvasInsertion, type BeginInsertion, type Insertion } from './use-canvas-insertion';
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import {
   Activity,
@@ -133,7 +135,7 @@ import {
 import { CANVAS_TEXT_MAX_LABEL } from '../../../../packages/shared/domain/canvas-text-limit';
 import { ColoredPencilIcon, MinimalSketchIcon, DoodleIcon } from './ImageToolIcons';
 import type { CanvasNode, Command, NodeKind, Project, Viewport } from '../../../../packages/shared/ipc/types';
-import { applyCommand, createNode, createProject, duplicateNodes } from '../../../../packages/shared/domain/domain';
+import { applyCommand, createProject, duplicateNodes } from '../../../../packages/shared/domain/domain';
 import type { GenerationSetupIntent } from '../../../../packages/shared/models/generation-ui';
 import { createAddToGroupCommand, createGroupingCommand } from '../../../../packages/shared/domain/grouping';
 import { createUngroupingCommand } from '../../../../packages/shared/domain/ungrouping';
@@ -265,10 +267,13 @@ export interface CanvasReferencePicker {
 }
 
 interface Props {
+  agentResult?: string[];
+  onReadAgentResult?: () => void;
   agentEditingNodeId?: string;
   /** The node the running Agent turn last committed a write to; the Agent cursor rests on it. */
   agentCursor?: { nodeId: string; seq: number };
-  onMusic?: () => void;
+  musicEnabled?: boolean;
+  insertion?: React.RefObject<BeginInsertion | null>;
   onShareSelection?: (ids: string[]) => void;
   project: Project;
   selection: string[];
@@ -288,10 +293,13 @@ interface Props {
     textStyle?: 'sticky',
   ) => Promise<CanvasNode | undefined>;
   onImport: (paths?: string[], point?: { x: number; y: number }) => Promise<void>;
-  onPasteResource?: (point: {
-    x: number;
-    y: number;
-  }) => Promise<{ kind: 'nodes' | 'empty' } | { kind: 'imported'; nodeIds: string[] }>;
+  onPasteResource?: (
+    point: {
+      x: number;
+      y: number;
+    },
+    request: Insertion,
+  ) => Promise<{ kind: 'nodes' | 'empty' } | { kind: 'imported'; nodeIds: string[] }>;
   onPlayFavoriteSequence?: (node: CanvasNode, videos: CanvasNode[]) => void;
   onAction: (node: CanvasNode, action: string, time?: number, png?: Uint8Array) => void;
   onDrawer: (name: DrawerName | null, signal?: AbortSignal) => void | Promise<boolean>;
@@ -308,7 +316,7 @@ interface Props {
   /** 剪成片: a new edit node from the selected media. */
   onCreateEdit?: (ids: string[]) => void;
   /** 空剪辑: an empty edit node at a canvas point. */
-  onCreateEmptyEdit?: (x: number, y: number) => void;
+  onCreateEmptyEdit?: (x: number, y: number, centered?: boolean) => void;
   onSettings: (intent?: GenerationSetupIntent) => void;
   /** The rail's settings button: the settings dialog itself, never the platform panel. */
   onOpenSettings?: () => void;
@@ -325,7 +333,7 @@ interface Props {
   onShowBoundProject?: (projectId: string, signal: AbortSignal) => boolean;
   imageEditing?: boolean;
   onPin?: (nodeId: string, color: string | null) => Promise<boolean>;
-  onLocate?: (nodeId: string, pinColor?: string, signal?: AbortSignal) => Promise<boolean>;
+  onLocate?: (nodeId: string, pinColor?: string, signal?: AbortSignal, batch?: string[]) => Promise<boolean>;
   highlightedNodeId?: string;
   viewedResult?: { nodeId: string; assetId: string };
   /** The node open over the canvas (editor, media preview or text document). */
@@ -972,7 +980,8 @@ export function Canvas(props: Props) {
   } = props;
   const ref = useRef<HTMLDivElement>(null);
   const textActions = useRef<NodeTextActions>(null);
-  const results = useUnreadResults(project);
+  const canvasProject = useMemo(() => withoutWorkFiles(project), [project]);
+  const results = useUnreadResults(canvasProject);
   useEffect(() => {
     const node = project.nodes.find(
       node => node.id === props.viewedResult?.nodeId && node.assetId === props.viewedResult.assetId,
@@ -1027,6 +1036,35 @@ export function Canvas(props: Props) {
     };
   const viewportInput = useCanvasViewport(project.id, viewport, onViewport);
   const latestViewport = viewportInput.latest;
+  const insertion = useCanvasInsertion(
+    props.insertion,
+    ref,
+    latestViewport,
+    onViewport,
+    JSON.stringify([project.id, project.createdAt, props.openFolderId, suspended, pickingReference]),
+    () => notify(t('canvasUi.makeRoom')),
+  );
+  const [size, setSize] = useState({ width: 768, height: 768 });
+  const recent = insertion.recent;
+  const recentNode =
+    recent && selection[0] === recent.ids[0] ? project.nodes.find(n => n.id === selection[0]) : undefined;
+  const justCreated =
+    recent &&
+    recentNode &&
+    recent.canvasWidth === size.width &&
+    recent.canvasHeight === size.height &&
+    recent.primary.x === recentNode.x &&
+    recent.primary.y === recentNode.y &&
+    recent.primary.width === recentNode.width &&
+    recent.primary.height === recentNode.height &&
+    recent.ids.length === selection.length &&
+    recent.ids.every(id => selection.includes(id)) &&
+    recent.view.x === viewport.x &&
+    recent.view.y === viewport.y &&
+    recent.view.zoom === viewport.zoom
+      ? recent
+      : undefined;
+
   const handledLocation = useRef<number | undefined>(undefined);
   const space = useRef(false);
   // A Space press with no pointer down before keyup is a tap: it plays/pauses the selected video.
@@ -1034,7 +1072,6 @@ export function Canvas(props: Props) {
   const lastPointer = useRef<Point>({ x: 350, y: 280 });
   // The last pointer sample of the active gesture, so an interruption can finish it there.
   const lastPointerEvent = useRef<GesturePointer | undefined>(undefined);
-  const [size, setSize] = useState({ width: 768, height: 768 });
   const [preview, setPreview] = useState<Record<string, Partial<CanvasNode>>>({});
   const previewFrame = useMemo(() => new FrameUpdate(setPreview), []);
   useEffect(() => () => previewFrame.cancel(), [previewFrame]);
@@ -1098,7 +1135,6 @@ export function Canvas(props: Props) {
   const clipboardSequence = useRef<number>(undefined);
   const nodeCopyPending = useRef<Promise<void>>(undefined);
   const nodePastePending = useRef<Promise<void>>(Promise.resolve());
-  const canvasProject = useMemo(() => withoutWorkFiles(project), [project]);
   const [editChooser, setEditChooser] = useState<{ mode: 'add' | 'cut' | 'focus'; nodeIds: string[] }>();
   const [addingEditMedia, setAddingEditMedia] = useState(false);
   useEffect(() => {
@@ -1196,6 +1232,33 @@ export function Canvas(props: Props) {
       }),
     [canvasProject.nodes, preview, Boolean(referencePicker), folders.hidden, webpageHeights],
   );
+  const enlargedPages = useMemo(
+    () =>
+      nodes.filter(
+        (node, index) => node.html && !folders.hidden.has(node.id) && node.height > canvasProject.nodes[index].height,
+      ),
+    [nodes, folders.hidden, canvasProject.nodes],
+  );
+  useLayoutEffect(() => {
+    insertion.extraBounds.current = enlargedPages;
+  }, [insertion.extraBounds, enlargedPages]);
+  const freshBatch = results.pending;
+  const incoming = useMemo(() => {
+    const ids = new Set(freshBatch?.ids ?? props.agentResult);
+    return ids.size ? canvasProject.nodes.filter(node => ids.has(node.id)) : [];
+  }, [canvasProject.nodes, freshBatch, props.agentResult]);
+  const resultIds = incoming.map(node => node.id);
+  const resultNotice = freshBatch
+    ? t('canvasUi.batchDone', { success: freshBatch.success, count: freshBatch.count }) +
+      (freshBatch.failed.length
+        ? t('canvasUi.batchFailures', { slots: freshBatch.failed.join(locale === 'zh-CN' ? '、' : ', #') })
+        : '') +
+      (freshBatch.unknown ? t('canvasUi.batchPending', { count: freshBatch.unknown }) : '')
+    : t('canvasUi.updated');
+  const acknowledge = () => {
+    if (freshBatch) results.acknowledge(freshBatch);
+    if (!freshBatch || props.agentResult?.every(id => resultIds.includes(id))) props.onReadAgentResult?.();
+  };
   const resultBatches = useMemo(() => resultBatchProjection(canvasProject), [canvasProject]);
   const hiddenNodes = useMemo(
     () => (folders.hidden.size ? new Set([...resultBatches.hidden, ...folders.hidden]) : resultBatches.hidden),
@@ -1626,6 +1689,8 @@ export function Canvas(props: Props) {
   };
   const duplicateSelection = async (ids: string[]): Promise<boolean> => {
     if (latestPicker.current || duplicatingNodesRef.current) return false;
+    const request = insertion.begin(false);
+    if (!request) return false;
     duplicatingNodesRef.current = true;
     setDuplicatingNodes(true);
     const projectId = latestProject.current.id,
@@ -1671,6 +1736,12 @@ export function Canvas(props: Props) {
           delete copy.node.batchPrimaryIndex;
         }
       }
+      if (
+        result.command.type === 'batch' &&
+        request.intent &&
+        ids.every(id => current.nodes.find(n => n.id === id)?.parentId === props.openFolderId)
+      )
+        result.command.insert = request.intent;
       const saved = await dispatch(result.command, {
         projectId,
         revision: current.revision,
@@ -1678,7 +1749,10 @@ export function Canvas(props: Props) {
       const accepted = Boolean(
         saved && !latestPicker.current && pickerScope.current.epoch === epoch && latestProject.current.id === projectId,
       );
-      if (accepted) setSelection(result.nodeIds);
+      if (accepted && saved && request.valid()) {
+        setSelection(result.nodeIds);
+        request.reveal(saved.nodes.filter(n => result.nodeIds.includes(n.id)));
+      }
       return accepted;
     } catch (error) {
       notify(String(error).replace(/^Error: /, ''));
@@ -1904,6 +1978,9 @@ export function Canvas(props: Props) {
     const state = (): CanvasViewState => ({
       projectId,
       selectedNodeIds: [...latestSelection.current],
+      ...(window.studio.canvasInsertion && props.displayed !== false && !suspended
+        ? { insertionArea: insertion.snapshot() }
+        : {}),
       ...(props.viewingNodeId ? { viewingNodeId: props.viewingNodeId } : {}),
       ...(props.highlightedNodeId ? { locatedNodeId: props.highlightedNodeId } : {}),
       viewport: { ...latestViewport.current },
@@ -3426,7 +3503,7 @@ export function Canvas(props: Props) {
     if (latestPicker.current || latestInputReference.current) return;
     setMenu({
       ...point,
-      world: screenToWorld(toolbar ? { x: size.width / 2, y: size.height / 2 } : point, viewport),
+      world: screenToWorld(toolbar ? { x: size.width / 2, y: size.height / 2 } : point, latestViewport.current),
       sources: sources.filter(id => latestProject.current.nodes.find(node => node.id === id)?.kind !== 'html'),
       sourceMemberId,
       sourceOutputIndex,
@@ -3528,7 +3605,7 @@ export function Canvas(props: Props) {
         !composerNodeForLayout.promptDocument?.parts.length &&
         !composerTask)),
   );
-  const composerLayout =
+  const defaultComposerLayout =
     !props.imageEditing &&
     !referencePicker &&
     composerActive &&
@@ -3568,6 +3645,10 @@ export function Canvas(props: Props) {
                 : undefined,
           )
       : undefined;
+  const composerLayout =
+    defaultComposerLayout && composerActive?.id === justCreated?.ids[0] && !expandedComposerStack
+      ? (justCreated?.layout?.editor ?? defaultComposerLayout)
+      : defaultComposerLayout;
   // A toolbar flipped below its node must not land on the node's prompt editor.
   const composerRect =
     composerLayout && composerNodeForLayout && !composerNodeForLayout.edit
@@ -3630,15 +3711,16 @@ export function Canvas(props: Props) {
   const pasteAt = (point: { x: number; y: number }) => {
     const projectId = latestProject.current.id;
     const epoch = pickerScope.current.epoch;
+    const request = insertion.begin(false);
+    if (!request) return;
+    const folder = props.openFolderId;
     nodePastePending.current = nodePastePending.current.then(async () => {
       try {
         await nodeCopyPending.current;
         if (latestProject.current.id !== projectId || pickerScope.current.epoch !== epoch) return;
-        const pasted = await onPasteResource?.(point);
-        if (pasted?.kind === 'imported') {
-          setSelection(pasted.nodeIds);
-          return;
-        }
+        if (folder !== latestViewFolder.current?.id) return;
+        const pasted = await onPasteResource?.(point, request);
+        if (pasted?.kind === 'imported') return;
         if (pasted?.kind === 'empty') return;
         const info = await window.studio.canvasClipboardInfo();
         if (!info || latestProject.current.id !== projectId || pickerScope.current.epoch !== epoch) return;
@@ -3661,11 +3743,20 @@ export function Canvas(props: Props) {
         let saved: Project | void;
         let nodeIds: string[];
         if (local) {
-          const result = pasteCanvasClipboard(current, snapshot, point, occupied, locale);
+          if (folder !== latestViewFolder.current?.id) return;
+          const result = pasteCanvasClipboard(current, snapshot, point, request.intent ? [] : occupied, locale);
+          if (result.command.type === 'batch' && request.intent) result.command.insert = request.intent;
           saved = await dispatch(result.command);
           nodeIds = result.nodeIds;
         } else {
-          const result = await window.studio.pasteCanvasNodes({ projectId, sequence: info.sequence, point, occupied });
+          const result = await window.studio.pasteCanvasNodes({
+            projectId,
+            sequence: info.sequence,
+            point,
+            occupied,
+            insert: request.intent,
+            parentId: folder,
+          });
           saved = result.project;
           nodeIds = result.nodeIds;
         }
@@ -3673,9 +3764,12 @@ export function Canvas(props: Props) {
           saved &&
           !latestPicker.current &&
           pickerScope.current.epoch === epoch &&
-          latestProject.current.id === projectId
-        )
+          latestProject.current.id === projectId &&
+          request.valid()
+        ) {
           setSelection(nodeIds);
+          request.reveal(saved.nodes.filter(n => nodeIds.includes(n.id)));
+        }
       } catch (error) {
         notify(
           String(error)
@@ -3776,111 +3870,30 @@ export function Canvas(props: Props) {
     : menu?.sources.length
       ? menuCopy.generateFromReference
       : menuCopy.addNode;
-  const createStickyFromMenu = () => {
+  const createStickyFromMenu = () => createKindFromMenu('text', 'sticky');
+  const createKindFromMenu = (kind: AddNodeDrawerKind, style?: 'sticky') => {
     if (!menu || creatingFromMenuRef.current) return;
     creatingFromMenuRef.current = true;
     setCreatingFromMenu(true);
     const requested = menu;
     void onCreate(
-      'text',
+      kind,
       requested.world.x,
       requested.world.y,
-      [],
+      style ? [] : requested.sources,
       Boolean(requested.toolbar),
-      undefined,
-      undefined,
-      'sticky',
+      style ? undefined : requested.sourceMemberId,
+      style ? undefined : requested.sourceOutputIndex,
+      style,
     )
       .then(created => {
         if (created) setMenu(current => (current === requested ? undefined : current));
       })
-      .catch(error => notify(String(error)))
+      .catch(error => notify(String(error).replace(/^Error: /, '')))
       .finally(() => {
         creatingFromMenuRef.current = false;
         setCreatingFromMenu(false);
       });
-  };
-  const createKindFromMenu = (kind: AddNodeDrawerKind) => {
-    if (!menu || creatingFromMenuRef.current) return;
-    creatingFromMenuRef.current = true;
-    setCreatingFromMenu(true);
-    const requestedMenu = menu;
-    const projectId = project.id;
-    const startingViewport = latestViewport.current;
-    void (async () => {
-      try {
-        const created = await (requestedMenu.sourceOutputIndex !== undefined
-          ? onCreate(
-              kind,
-              requestedMenu.world.x,
-              requestedMenu.world.y,
-              requestedMenu.sources,
-              Boolean(requestedMenu.toolbar),
-              undefined,
-              requestedMenu.sourceOutputIndex,
-            )
-          : requestedMenu.sourceMemberId !== undefined
-            ? onCreate(
-                kind,
-                requestedMenu.world.x,
-                requestedMenu.world.y,
-                requestedMenu.sources,
-                Boolean(requestedMenu.toolbar),
-                requestedMenu.sourceMemberId,
-              )
-            : onCreate(
-                kind,
-                requestedMenu.world.x,
-                requestedMenu.world.y,
-                requestedMenu.sources,
-                Boolean(requestedMenu.toolbar),
-              ));
-        if (!created) return;
-        const currentViewport = latestViewport.current;
-        if (
-          // Toolbar creation is auto-placed into free space, which can land off-screen.
-          (requestedMenu.sources.length || requestedMenu.toolbar) &&
-          latestProject.current.id === projectId &&
-          currentViewport.x === startingViewport.x &&
-          currentViewport.y === startingViewport.y &&
-          currentViewport.zoom === startingViewport.zoom
-        ) {
-          const drawerRight =
-            props.drawer || requestedMenu.toolbar
-              ? (document.querySelector('.drawer')?.getBoundingClientRect().right ?? 380)
-              : 0;
-          const visibleRight = size.width;
-          const topLeft = worldToScreen(created, currentViewport);
-          if (
-            visibleRight > drawerRight &&
-            !(
-              topLeft.x >= drawerRight + 24 &&
-              topLeft.x + created.width * currentViewport.zoom <= visibleRight - 24 &&
-              topLeft.y >= 96 &&
-              topLeft.y + created.height * currentViewport.zoom <= size.height - 64
-            )
-          ) {
-            const source =
-              requestedMenu.sources.length === 1
-                ? latestProject.current.nodes.find(node => node.id === requestedMenu.sources[0])
-                : undefined;
-            const fitted = fitViewport(
-              source ? [source, created] : [created],
-              { width: visibleRight - drawerRight, height: size.height },
-              100,
-              Math.min(currentViewport.zoom, 1.5),
-            );
-            onViewport({ ...fitted, x: fitted.x + drawerRight });
-          }
-        }
-        setMenu(current => (current === requestedMenu ? undefined : current));
-      } catch (error) {
-        notify(String(error).replace(/^Error: /, ''));
-      } finally {
-        creatingFromMenuRef.current = false;
-        setCreatingFromMenu(false);
-      }
-    })();
   };
   const minimapNodes = useMemo(
     () =>
@@ -4366,7 +4379,7 @@ export function Canvas(props: Props) {
             }}
           />
         )}
-        <div className='canvas-camera' style={cameraStyle(viewport)}>
+        <div data-canvas-world='' className='canvas-camera' style={cameraStyle(viewport)}>
           <div className='canvas-world' style={worldVars(viewport)}>
             {visualGroupFrames
               .filter(frame => frame.extended)
@@ -5021,9 +5034,9 @@ export function Canvas(props: Props) {
         )}
         <div ref={boxHost} aria-hidden='true' style={{ display: 'contents' }} />
         {!referencePicker &&
-          props.highlightedNodeId &&
+          (insertion.highlight || props.highlightedNodeId) &&
           (() => {
-            const located = nodes.find(item => item.id === props.highlightedNodeId);
+            const located = nodes.find(item => item.id === (insertion.highlight ?? props.highlightedNodeId));
             if (!located) return null;
             const batch = activeResultBatch?.members.findIndex(member => member.id === located.id) ?? -1;
             const card =
@@ -5041,7 +5054,7 @@ export function Canvas(props: Props) {
             const position = worldToScreen(node, viewport);
             return (
               <div
-                key={props.highlightToken}
+                key={insertion.highlight ?? props.highlightToken}
                 className='node-location-highlight'
                 data-highlight-node-id={located.id}
                 aria-hidden='true'
@@ -5057,7 +5070,11 @@ export function Canvas(props: Props) {
           })()}
         {!referencePicker && props.onLocate && <PinBar project={project} onLocate={props.onLocate} />}
         {!props.imageEditing && !referencePicker && active && activePosition && (
-          <div className='selection-ui' style={{ display: activeControlsVisible ? undefined : 'none' }}>
+          <div
+            data-canvas-overlay='ignore'
+            className='selection-ui'
+            style={{ display: activeControlsVisible ? undefined : 'none' }}
+          >
             {!pickingReference &&
               !active.assetId &&
               ['image', 'video'].includes(active.kind) &&
@@ -5296,6 +5313,7 @@ export function Canvas(props: Props) {
         )}
         {showMultiSelection && bounds && (
           <button
+            data-canvas-overlay='ignore'
             className='derive-button multi-derive-button canvas-overlay'
             aria-label={menuCopy.deriveNode}
             title={menuCopy.deriveNode}
@@ -5314,6 +5332,7 @@ export function Canvas(props: Props) {
         {selectionToolbarStyle && (
           <div
             ref={measuredToolbarRef}
+            data-canvas-overlay='ignore'
             className='multi-actions canvas-overlay'
             style={selectionToolbarStyle}
             onPointerDown={e => e.stopPropagation()}
@@ -5489,14 +5508,13 @@ export function Canvas(props: Props) {
               const point = screenToWorld({ x: size.width / 2, y: size.height / 2 }, viewport);
               return onCreate(kind, point.x, point.y, [], true);
             }}
-            onImport={() => onImport(undefined, screenToWorld({ x: size.width / 2, y: size.height / 2 }, viewport))}
+            onImport={() => onImport()}
             onAgentTask={props.onAgentTask}
             onCreateEdit={
               props.onCreateEmptyEdit &&
               (() => {
                 const point = screenToWorld({ x: size.width / 2, y: size.height / 2 }, viewport);
-                const { width, height } = createNode('video');
-                props.onCreateEmptyEdit?.(point.x - width / 2, point.y - height / 2);
+                props.onCreateEmptyEdit?.(point.x, point.y, true);
               })
             }
           />
@@ -5793,6 +5811,27 @@ export function Canvas(props: Props) {
             }}
           />
         )}
+        {!pickingReference && !suspended && props.onLocate && resultIds.length > 0 && (
+          <CanvasOverlay
+            owner={insertion.registry}
+            className='canvas-new-results'
+            onPointerDown={e => e.stopPropagation()}
+            onDoubleClick={e => e.stopPropagation()}
+          >
+            <span role='status'>{resultNotice}</span>
+            <button
+              type='button'
+              onClick={async () => {
+                if (await props.onLocate?.(resultIds[0], undefined, undefined, resultIds)) acknowledge();
+              }}
+            >
+              {t('canvasUi.viewBatch')}
+            </button>
+            <button type='button' aria-label={t('canvasUi.dismissNotice')} onClick={acknowledge}>
+              ×
+            </button>
+          </CanvasOverlay>
+        )}
         <div
           className='viewport-tools canvas-overlay'
           aria-label={t('canvasUi.viewportTools')}
@@ -5830,6 +5869,20 @@ export function Canvas(props: Props) {
           {!referencePicker && (
             <IconButton label={t('canvasUi.snap')} active={snap} aria-pressed={snap} onClick={() => setSnap(!snap)}>
               <Grid2X2 size={15} />
+            </IconButton>
+          )}
+          {justCreated && (!justCreated.layout || justCreated.layout.partial) && (
+            <IconButton
+              label={t(justCreated.ids.length === 1 ? 'canvasUi.showNode' : 'canvasUi.showGroup')}
+              onClick={() =>
+                fitVisible(
+                  nodes.filter(n => justCreated.ids.includes(n.id)),
+                  48,
+                  viewport.zoom,
+                )
+              }
+            >
+              <Scan size={15} />
             </IconButton>
           )}
           {onJumpBack && (
@@ -6007,21 +6060,21 @@ export function Canvas(props: Props) {
             onCreateEmptyEdit={
               props.onCreateEmptyEdit
                 ? () => {
-                    props.onCreateEmptyEdit?.(menu.world.x, menu.world.y);
+                    props.onCreateEmptyEdit?.(menu.world.x, menu.world.y, menu.toolbar);
                     setMenu(undefined);
                   }
                 : undefined
             }
             onGenerateMusic={
-              props.onMusic
+              props.musicEnabled
                 ? () => {
                     setMenu(undefined);
-                    props.onMusic?.();
+                    createKindFromMenu('audio');
                   }
                 : undefined
             }
             onUpload={() => {
-              void onImport(undefined, menu.world);
+              void onImport(undefined, menu.toolbar ? undefined : menu.world);
               setMenu(undefined);
             }}
             onClose={() => setMenu(undefined)}
@@ -6030,6 +6083,7 @@ export function Canvas(props: Props) {
         {!referencePicker && menu && !menu.toolbar && (
           <Popover className='context-menu-popover' label={creationMenuLabel} onClose={() => setMenu(undefined)}>
             <div
+              data-canvas-overlay='ignore'
               className='create-menu canvas-overlay'
               aria-busy={creatingFromMenu}
               aria-label={creationMenuLabel}
@@ -6292,7 +6346,7 @@ export function Canvas(props: Props) {
                 <button
                   disabled={creatingFromMenu}
                   onClick={() => {
-                    props.onCreateEmptyEdit?.(menu.world.x, menu.world.y);
+                    props.onCreateEmptyEdit?.(menu.world.x, menu.world.y, menu.toolbar);
                     setMenu(undefined);
                   }}
                   title={menuCopy.emptyEditHint}
@@ -6325,12 +6379,12 @@ export function Canvas(props: Props) {
               {showCreateItems && !menu.sources.length && (
                 <>
                   <small>{menuCopy.addAssets}</small>
-                  {props.onMusic && (
+                  {props.musicEnabled && (
                     <button
                       disabled={creatingFromMenu}
                       onClick={() => {
                         setMenu(undefined);
-                        props.onMusic?.();
+                        createKindFromMenu('audio');
                       }}
                       title={menuCopy.generateMusicHint}
                     >
@@ -6342,7 +6396,7 @@ export function Canvas(props: Props) {
                     disabled={creatingFromMenu}
                     title={menuCopy.uploadHint}
                     onClick={() => {
-                      void onImport(undefined, menu.world);
+                      void onImport(undefined, menu.toolbar ? undefined : menu.world);
                       setMenu(undefined);
                     }}
                   >
@@ -6736,6 +6790,7 @@ function Minimap({
     <svg
       role='img'
       aria-label={t('canvasUi.minimapNavigate')}
+      data-canvas-overlay='prefer'
       className={
         'minimap canvas-overlay' +
         (side === 'right' ? ' minimap-right' : side === 'top-right' ? ' minimap-top-right' : '')

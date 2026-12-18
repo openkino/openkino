@@ -66,6 +66,7 @@ export function AddNodeDrawer({
 
   return (
     <aside
+      data-canvas-overlay='ignore'
       className='drawer add-node-drawer'
       aria-label={menuCopy.addNode}
       aria-busy={busy}

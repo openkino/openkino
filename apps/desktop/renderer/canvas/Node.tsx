@@ -69,6 +69,7 @@ import { modelParameterFields } from '../../../../packages/shared/ipc/platform-g
 import type { GenerationSetupIntent } from '../../../../packages/shared/models/generation-ui';
 import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from '../../../../packages/shared/models/mock-provider';
 import { createGenerationCopy } from '../../../../packages/shared/models/generate-new-node';
+import { canDismissSlot } from '../../../../packages/shared/domain/generation-slots';
 import { activeTasksForMediaNode } from '../../../../packages/shared/domain/slot-tasks';
 import { imageModelSelection } from '../../../../packages/shared/media/image-generation-settings';
 import { imageResolutionLabel, imageResolutionDescription } from '../../../../packages/shared/media/image-resolution';
@@ -454,6 +455,14 @@ function NodeCardContent({
           <span className={`node-type-badge type-${node.kind}`} title={t('nodeCard.type', { kind: kindLabel })}>
             <KindIcon kind={node.kind} size={14} />
             <b>{kindLabel}</b>
+            {task?.batchSlot &&
+              node.assetId &&
+              task.status === 'succeeded' &&
+              task.resultAssetIds.includes(node.assetId) && (
+                <b>
+                  {task.batchSlot.ordinal}/{task.batchSlot.count}
+                </b>
+              )}
           </span>
         )}
         {selected ? (
@@ -818,8 +827,35 @@ function NodeCardContent({
             <GenerationProgress {...task} />
           </div>
         )}
+        {task?.batchSlot && !node.assetId && !preparing && (
+          <div
+            className='generation-slot'
+            onPointerDown={event => event.stopPropagation()}
+            onDoubleClick={event => event.stopPropagation()}
+          >
+            <span>{t('canvasUi.slotNumber', { ordinal: task.batchSlot.ordinal, count: task.batchSlot.count })}</span>
+            {task.jobPhase === 'submit_unknown' ? (
+              <span>{t('canvasUi.verifySlot')}</span>
+            ) : (
+              canDismissSlot(task, node) && (
+                <button
+                  type='button'
+                  disabled={node.locked}
+                  title={t('canvasUi.clearSlotHint')}
+                  onClick={event => {
+                    event.stopPropagation();
+                    void dispatch({ type: 'dismiss_failed_slot', taskId: task.id, nodeId: node.id }, { projectId });
+                  }}
+                >
+                  {t('canvasUi.clearSlot')}
+                </button>
+              )
+            )}
+          </div>
+        )}
         {task &&
           !preparing &&
+          task.jobPhase !== 'submit_unknown' &&
           (['failed', 'interrupted'].includes(task.status) || (task.missingLastFrame && task.providerRequestId)) && (
             <GenerationError key={task.id} projectId={projectId} node={node} task={task} badge />
           )}
@@ -2397,6 +2433,7 @@ function LocalNodeComposer({
   return (
     <div
       ref={panel}
+      data-canvas-overlay='ignore'
       className='node-composer canvas-overlay'
       data-expanded={expanded}
       data-large-editor={largeEditor || undefined}
