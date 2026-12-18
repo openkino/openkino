@@ -23,6 +23,9 @@ module.exports = async ({ root, name, test, dump }) => {
   const dir = app.getPath('userData'),
     files = JSON.parse(fs.readFileSync(path.join(root, 'samples.json')));
   const { id, params: p, variant: v, refs } = test;
+  if (v === 'en' && (p.status || id.startsWith('R09-'))) {
+    for (const f of files.slice(0, 2)) f.name = 'Storyboard-with-a-long-file-name-0123456789-same-image.png';
+  }
   const model = /^R(11|03)-/.test(id);
   const ids = refs.nodeIds,
     [a, b] = ids;
@@ -77,7 +80,12 @@ module.exports = async ({ root, name, test, dump }) => {
           createdAt: new Date().toISOString(),
         };
         project.assets.picture = asset;
-        project.nodes.push({ ...createNode('image', -2100, 100), id: 'pic', assetId: 'picture' });
+        project.nodes.push({
+          ...createNode('image', -2100, 100),
+          id: 'pic',
+          assetId: 'picture',
+          ...(v === 'custom' ? { title: '图片 1 · 我的标题' } : {}),
+        });
         project.edges.push({ id: 'ep', source: 'pic', target: target.id, role: 'reference' });
       }
     }
@@ -298,7 +306,7 @@ module.exports = async ({ root, name, test, dump }) => {
     await legacy(0, id === 'R09-OLD' ? files.slice(0, 2) : [], id === 'R08-TEXT' ? [] : [a, a, b]);
   } else if (id.startsWith('R08-') || id.startsWith('R09-') || p.status || p.kind) {
     const names = refsFor();
-    if (v !== 'compose')
+    if (!['compose', 'only'].includes(v))
       await submit(
         make(
           names,
@@ -309,7 +317,10 @@ module.exports = async ({ root, name, test, dump }) => {
   await snap('seed');
   if (p.status || ['link', 'directory'].includes(v) || ['MISS', 'REPAIR', 'REPLACE'].includes(p.scenario))
     await corrupt(p.status ?? (p.kind ? v : '删除'));
-  if (['REF', 'REPAIR'].includes(p.scenario)) await cfg({ type: 'delete_nodes', ids: [a] }, false);
+  if (v === 'denied') {
+    await cfg({ type: 'patch_node', id: a, patch: { title: 'Restricted live title' } }, false);
+    denied = true;
+  } else if (['REF', 'REPAIR'].includes(p.scenario)) await cfg({ type: 'delete_nodes', ids: [a] }, false);
   if (p.scenario === 'RENAME') await cfg({ type: 'patch_node', id: a, patch: { title: 'renamed' } }, false);
   if (p.scenario === 'DEL') {
     await cfg({ type: 'delete_nodes', ids: [a] }, false);

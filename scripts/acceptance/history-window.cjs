@@ -23,10 +23,14 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
   if (['IME', 'SCOPE'].includes(s)) return;
   if (s === 'MISS') await open('agent-attachment', 1, 'remaining');
   if (s === 'REF') await press('[data-testid=agent-issue]');
+  if (v === 'denied') {
+    await press('[data-testid=repair-reference]');
+    await take('choices');
+  }
   if (s === 'REPAIR') {
     await press('[data-testid=agent-attachment] [data-testid=attachment-remove]');
     await press('[data-testid=repair-reference]');
-    await press('[data-replacement=B]');
+    await press('[data-replacement="' + test.refs.nodeIds[1] + '"]');
     await take('repaired');
   }
   if (s === 'REPLACE') {
@@ -38,6 +42,14 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
   await run(s => q(s).focus(), input);
   await key('Enter', 13);
   await wait(300);
+  if (v === 'en' && ['REPAIR', 'REPLACE', 'OLD'].includes(s)) {
+    await take('firstReview');
+    await press(cancel);
+    await take('resume');
+    await press(input);
+    await key('Enter', 13);
+    await wait(300);
+  }
   await take('review');
   await bench.snap('review');
   if (s === 'ENTER') {
@@ -66,7 +78,7 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
       await press(input);
       if (v === 'reference') {
         await press('[data-testid=repair-reference]');
-        await press('[data-replacement=B]');
+        await press('[data-replacement="' + test.refs.nodeIds[1] + '"]');
       } else if (v !== 'cancel') await c('Input.insertText', { text: 'changed' });
     }
     await take('edited');

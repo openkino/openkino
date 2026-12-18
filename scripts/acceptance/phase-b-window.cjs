@@ -133,7 +133,10 @@ module.exports = async ctx => {
         hitEvents: window.observed.splice(0),
       };
     }, tag);
-    if (shot) await png(tag);
+    if (shot) {
+      const frame = await png(tag);
+      row.detail = await require('./visibility.cjs').inspect(ctx, tag, frame);
+    }
     ui.push({
       ...row,
       wire: bench.o.wire.length,
@@ -223,15 +226,15 @@ module.exports = async ctx => {
   if (/^R(03|11)-/.test(id)) return require('./model-window.cjs')(tools);
   if (id.startsWith('R09-')) return require('./history-window.cjs')(tools);
   if (id.startsWith('R08-')) {
-    if (v === 'compose') {
+    if (['compose', 'only'].includes(v)) {
       await press('[data-testid=agent-input]');
-      await c('Input.insertText', { text: test.refs.sameLabel + ' original ' });
+      if (v !== 'only') await c('Input.insertText', { text: test.refs.sameLabel + ' original ' });
       for (const [n, nodeId] of bench.refsFor().entries()) {
         await press('[data-testid=agent-mention]');
         const selector = '[data-testid=agent-mention-menu] [role=option]';
         await take('mention' + n);
         await press(selector + ':nth-of-type(' + (test.refs.nodeIds.indexOf(nodeId) + 1) + ')');
-        await c('Input.insertText', { text: ' end' + n + ' ' });
+        if (v !== 'only') await c('Input.insertText', { text: ' end' + n + ' ' });
       }
       await take('draft');
       await press('[data-testid=agent-send]');
@@ -260,6 +263,10 @@ module.exports = async ctx => {
     history = 'agent-message-attachment';
   if (p.method) {
     for (let i = 0; i < p.count; i++) await file(i, p.method);
+    if (v === 'caption') {
+      await press('[data-testid=agent-input]');
+      await c('Input.insertText', { text: 'Picture caption' });
+    }
     await take('draft');
     for (let i = 0; i < p.count; i++) await open(draft, i, 'input' + i);
     await press('[data-testid=agent-send]');

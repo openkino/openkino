@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { previous, variants, inB } from './phase-b.mjs';
+import { previous, variants, inB, fixtureReferences } from './phase-b.mjs';
 import { checkB, injectB } from './phase-b-check.mjs';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -128,10 +128,11 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     if (inB(id)) {
       const models = createRequire(import.meta.url)(join(root, name, 'agent.cjs')).LOCAL_TEXT_MODELS;
       for (const v of variants(item, models)) {
-        const locale = v === 'en' || p.lang === 'en' || (v === 'deny' && id === 'R09-RACE') ? 'en' : 'zh-CN';
+        const locale =
+          v === 'en' || v === 'custom' || p.lang === 'en' || (v === 'deny' && id === 'R09-RACE') ? 'en' : 'zh-CN';
         const target = windowRun(v, id.includes('DEV') ? name + '-dev' : name, {
           phaseB: true,
-          refs: spec.fixtures.引用,
+          refs: fixtureReferences(spec.fixtures.引用, v),
           variant: v,
           locale,
         });

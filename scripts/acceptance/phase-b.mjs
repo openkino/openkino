@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
-export const previous = 'ba3b63b0a9598fe75fab69befda1d7a7118fdc2a';
+export const previous = 'fa4132f91ed9831bd945053f29460fde79df9d79';
 export const inB = id => /^R(02|03|08|09|11)-/.test(id);
 export const modelCase = id => /^R(03|11)-/.test(id);
 export async function materialize(root, { colors, sizePx: [width, height], sameNames }) {
@@ -21,9 +21,19 @@ export async function materialize(root, { colors, sizePx: [width, height], sameN
   }
   writeFileSync(join(root, 'samples.json'), JSON.stringify(files));
 }
+export function fixtureReferences(refs, variant) {
+  return ['en', 'denied', 'custom'].includes(variant)
+    ? { ...refs, nodeIds: ['text-d944889a-d034-4c84-923e-f8232aa17c21', 'text-955378d5-ebb4-4172-87d8-2644df298c29'] }
+    : refs;
+}
 export function variants(item, models) {
   const p = item.params;
-  if (['R03-CON', 'R03-ERR', 'R11-STALE', 'R11-CHECK'].includes(item.id)) return ['normal', 'en'];
+  if (item.id === 'R02-F11') return ['normal', 'caption'];
+  if (item.id === 'R08-ONE') return ['normal', 'compose', 'only'];
+  if (item.id === 'R09-REF') return ['normal', 'denied'];
+  if (item.id === 'R11-CHECK') return ['normal', 'en', 'custom'];
+  if (p.status || ['R09-REPAIR', 'R09-REPLACE', 'R09-OLD', 'R09-MISS'].includes(item.id)) return ['normal', 'en'];
+  if (['R03-CON', 'R03-ERR', 'R11-STALE'].includes(item.id)) return ['normal', 'en'];
   if (/^R08-(ONE|MANY|SAME|REPEAT)$/.test(item.id)) return ['normal', 'compose'];
   if (item.id === 'R09-RACE') return ['delete', 'deny', 'node', 'afterStage', 'beforeAdapter'];
   if (item.id === 'R09-EDIT')

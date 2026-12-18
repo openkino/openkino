@@ -6,7 +6,8 @@ const color = hex =>
     .match(/../g)
     .map(x => parseInt(x, 16));
 const colors = spec.fixtures.附件.colors.map(color);
-const [a, b] = spec.fixtures.引用.nodeIds;
+import { fixtureReferences } from './phase-b.mjs';
+import { checkVisible } from './visible-check.mjs';
 export function checkB(item, v, o, ui) {
   const { params: p, id } = item,
     s = p.scenario;
@@ -14,6 +15,7 @@ export function checkB(item, v, o, ui) {
     check = (value, key) => {
       if (!value) errors.push(key);
     };
+  const [a, b] = fixtureReferences(spec.fixtures.引用, v).nodeIds;
   const entries = Object.fromEntries(ui.map(x => [x.tag, x]));
   const at = x => entries[x] ?? {};
   const seed = o.snapshots[0],
@@ -32,6 +34,7 @@ export function checkB(item, v, o, ui) {
   check(ui.length && end.tag === 'final', 'observations');
   check(o.blocked?.length === 0 && !o.ipc.some(x => /upload|billing|charge/i.test(x.method)), 'external request');
   check(pathFree, 'paths exposed');
+  checkVisible({ item, v, at, check, init, colors, refs: fixtureReferences(spec.fixtures.引用, v) });
   if (id.startsWith('R02-')) {
     check(pathFree, 'paths exposed');
     if (p.method) {
@@ -288,7 +291,7 @@ export function checkB(item, v, o, ui) {
           sent?.text.includes(s === 'OLD' ? 'old' : 'original') && o.ipc.some(q => q.intent === 'confirm'),
           'confirmed',
         );
-        const ticket = o.ipc.find(q => q.intent === 'review'),
+        const ticket = o.ipc.filter(q => q.intent === 'review').at(-1),
           confirmation = o.ipc.find(q => q.intent === 'confirm'),
           submission = o.ipc.find(q => ['send', 'steer'].includes(q.intent));
         const route = v === 'approvedQueue' ? 'queue' : v === 'approvedSteer' ? 'steer' : 'send';
@@ -371,7 +374,8 @@ export function checkB(item, v, o, ui) {
           check(
             end.target.config.model === 'local/codex/text' &&
               at('return').model?.text?.includes('Codex') &&
-              at('undo').config?.includes('开发') &&
+              same(o.snapshots.find(q => q.tag === 'undo')?.target.config, start.config) &&
+              !at('undo').enabled &&
               at('redo').model?.text?.includes('Codex'),
             'save and undo',
           );
@@ -469,7 +473,7 @@ export function injectB(item, v, host, frames) {
       at: find('opened').at,
       command: { type: 'patch_node', patch: { config: { model: 'local/codex/text' } } },
     });
-  if (item.id === 'R08-SAME') find('locate0').selected = [a];
+  if (item.id === 'R08-SAME') find('locate0').selected = [spec.fixtures.引用.nodeIds[0]];
   if (item.id === 'R09-ENTER') find('repeat').queue.push(find('review').text);
   if (item.id === 'R11-CHECK') find('problems').panel = null;
   return { reason, caught: checkB(item, v, o, ui), ui, o };

@@ -13,7 +13,7 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
     return;
   }
   if (p.provider || p.decision || p.cli || p.scenario === 'STALE') {
-    await press('.model-trigger');
+    await press(/OLD|UNK/.test(id) ? '[data-testid=text-check]' : '.model-trigger');
     await wait(180);
     await take('menu');
     if (p.provider) {
@@ -43,6 +43,7 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
       if (id === 'R03-OK') {
         await bench.change({ type: 'undo' });
         await run('mock.refresh()');
+        await bench.snap('undo');
         await take('undo');
         await bench.change({ type: 'redo' });
         await run('mock.refresh()');
