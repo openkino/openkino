@@ -163,6 +163,10 @@ export class AgentSubmissions {
     const { id, text, references = [], attachments = [], draft: document } = draft;
     if (!/^[0-9a-f-]{36}$/i.test(id) || this.pending.has(id)) throw unavailable('request');
     const scope = this.scope(projectId, chatId);
+    const previous =
+      route && draft.origin?.messageId
+        ? await this.material.history(projectId, chatId, draft.origin.messageId)
+        : undefined;
     if (route) {
       if (
         !['send', 'queue', 'steer'].includes(route) ||
@@ -170,10 +174,21 @@ export class AgentSubmissions {
         draft.origin.scope !== scope ||
         !Number.isSafeInteger(draft.revision) ||
         !document ||
-        !(await this.material.history(projectId, chatId, draft.origin.messageId))
+        !previous
       )
         throw unavailable('review');
       if (route === 'steer' && attachments.length) throw unavailable('route');
+      // Reconcile by attachment id, including same-name originals explicitly
+      // removed or replaced. A missing source cannot silently disappear.
+      const sourceIds = attachments.flatMap(f => (f.source ? [f.source.attachmentId] : []));
+      const handled = [...sourceIds, ...(draft.removedAttachmentIds ?? [])];
+      const original = (previous.attachments ?? []).map(f => f.attachmentId ?? basename(dirname(f.path ?? '')));
+      if (
+        new Set(handled).size !== handled.length ||
+        handled.length !== original.length ||
+        original.some(x => !handled.includes(x))
+      )
+        throw unavailable('review');
     } else if (draft.origin || attachments.some(f => f.source)) throw unavailable('review');
     const seen = new Set<string>();
     const unique = references.filter(ref => {
@@ -187,8 +202,7 @@ export class AgentSubmissions {
       const missing = parts.find(p => p.type === 'unresolved-reference');
       if (missing) throw unavailable(missing.label);
       const ids = [...new Set(parts.flatMap(p => (p.type === 'reference' ? [p.sourceNodeId] : [])))];
-      if (route && draft.origin) {
-        const previous = await this.material.history(projectId, chatId, draft.origin.messageId);
+      if (previous) {
         for (const ref of unique)
           if (!ids.includes(ref.nodeId) && previous?.references?.some(r => r.nodeId === ref.nodeId))
             ids.push(ref.nodeId);
@@ -196,7 +210,7 @@ export class AgentSubmissions {
       if (JSON.stringify(ids) !== JSON.stringify(unique.map(r => r.nodeId))) throw unavailable('references');
     }
     const sources: FileSnapshot['original'][] = [];
-    for (const attachment of attachments) {
+    for (const [index, attachment] of attachments.entries()) {
       const { name, data } = attachment;
       if (
         !name ||
@@ -213,8 +227,16 @@ export class AgentSubmissions {
       if (attachment.source) {
         if (attachment.source.messageId !== draft.origin?.messageId) throw unavailable(name);
         const original = await this.material.read(projectId, chatId, attachment.source);
-        if (!original.source || original.source.digest !== sha(bytes) || original.mimeType !== attachment.mimeType)
-          throw unavailable(name);
+        if (
+          !original.source ||
+          original.source.digest !== sha(bytes) ||
+          original.mimeType !== attachment.mimeType ||
+          attachment.name !==
+            previous?.attachments?.find(
+              f => (f.attachmentId ?? basename(dirname(f.path ?? ''))) === attachment.source!.attachmentId,
+            )?.name
+        )
+          throw unavailable(`#${index + 1} ${name}`);
         source = { path: original.source.path, stamp: original.source.stamp };
       }
       sources.push(source);
@@ -244,6 +266,7 @@ export class AgentSubmissions {
       revision: draft.revision,
       origin: draft.origin,
       removed: draft.removed,
+      removedAttachmentIds: draft.removedAttachmentIds,
     };
     const item: Staged = {
       ...value,

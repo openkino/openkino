@@ -32,6 +32,7 @@ export interface AgentDraft {
   revision?: number;
   origin?: HistoryOrigin;
   removed?: string[];
+  removedAttachmentIds?: string[];
 }
 export interface SubmissionHandle {
   id: string;

@@ -277,7 +277,7 @@ export function AgentComposer({
       )
         return;
       const { origin, draft, files, missing, separate } = result;
-      setRecovery({ origin, missing, separate, removed: [] });
+      setRecovery({ origin, missing, separate, removed: [], removedAttachmentIds: [] });
       setDocument(draft);
       setIssue('');
       setAttachments(files.map(f => ({ ...composerAttachment(f), id: f.attachmentId, status: f.status })));
@@ -420,6 +420,7 @@ export function AgentComposer({
       revision: current,
       origin: recovery.origin,
       removed: recovery.removed,
+      removedAttachmentIds: recovery.removedAttachmentIds,
       text: message,
       draft: document,
       references: refs,
@@ -497,6 +498,18 @@ export function AgentComposer({
     send(text + context, document, documentReferences(document), attachments);
   };
 
+  const recordRemoval = (file: ComposerAttachment, index: number) => {
+    const id = file.source?.attachmentId;
+    setIssue('');
+    setRecovery(
+      r =>
+        r && {
+          ...r,
+          removed: [...r.removed, index + 1 + '. ' + file.name],
+          removedAttachmentIds: id ? [...new Set([...r.removedAttachmentIds, id])] : r.removedAttachmentIds,
+        },
+    );
+  };
   const changeReference = (old: string, next?: string) => {
     const node = project.nodes.find(n => n.id === next);
     setDocument(doc =>
@@ -570,6 +583,7 @@ export function AgentComposer({
           r => !documentReferences(item.draft!).some(t => t.nodeId === r.nodeId),
         ),
         removed: item.removed ?? [],
+        removedAttachmentIds: item.removedAttachmentIds ?? [],
       });
     setDocument(current => appendDocument(current, item.draft as PromptDocument));
     setAttachments(current => [...current, ...(item.attachments ?? []).map(composerAttachment)]);
@@ -713,10 +727,15 @@ export function AgentComposer({
                       onChange={async e => {
                         const selected = e.target.files?.[0];
                         if (!selected) return;
-                        const replacement = await readAttachment(selected);
-                        setAttachments(current => current.map(f => (f.id === file.id ? replacement : f)));
-                        setIssue('');
-                        setRecovery(r => r && { ...r, removed: [...r.removed, index + 1 + '. ' + file.name] });
+                        const before = revision.current;
+                        try {
+                          const replacement = await readAttachment(selected);
+                          if (!alive.current || revision.current !== before) return;
+                          setAttachments(current => current.map(f => (f.id === file.id ? replacement : f)));
+                          recordRemoval(file, index);
+                        } catch (error) {
+                          if (alive.current) setIssue(draftError(error, zh));
+                        }
                       }}
                     />
                   </label>
@@ -727,8 +746,7 @@ export function AgentComposer({
                   aria-label={copy.remove(file.name)}
                   onClick={() => {
                     setAttachments(current => current.filter(item => item.id !== file.id));
-                    setIssue('');
-                    setRecovery(r => r && { ...r, removed: [...r.removed, index + 1 + '. ' + file.name] });
+                    recordRemoval(file, index);
                   }}
                 >
                   <X aria-hidden='true' />

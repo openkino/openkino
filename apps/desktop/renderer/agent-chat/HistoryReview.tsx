@@ -4,7 +4,13 @@ import type { AgentDraft, HistoryOrigin, ReviewTicket } from '../../../../packag
 import type { AgentUserReference } from '../../../../packages/shared/ipc/agent-chat-contract';
 import { useDesktopLanguage } from '../shared-ui/desktop-language';
 
-export type Recovery = { origin: HistoryOrigin; separate: AgentUserReference[]; missing: string[]; removed: string[] };
+export type Recovery = {
+  origin: HistoryOrigin;
+  separate: AgentUserReference[];
+  missing: string[];
+  removed: string[];
+  removedAttachmentIds: string[];
+};
 export interface Review {
   ticket: ReviewTicket;
   draft: AgentDraft;

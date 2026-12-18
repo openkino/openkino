@@ -7,7 +7,7 @@ import { ChatStore } from '../apps/desktop/main/agent/chat-store';
 import { handoffDocument } from '../apps/desktop/renderer/agent-chat/outbox';
 import { AgentSubmissions, type Delivery } from '../apps/desktop/main/agent/submissions';
 import { createNode, createProject } from '../packages/shared/domain/domain';
-import type { SubmissionHandle } from '../packages/shared/ipc/agent-submission';
+import type { SubmissionHandle, RestoredDraft, ReviewTicket } from '../packages/shared/ipc/agent-submission';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -112,4 +112,56 @@ it('keeps separate widget references editable and rejects missing handoff target
   });
   await expect(stage()).rejects.toThrow('deleted');
   expect(send).not.toHaveBeenCalled();
+});
+
+it('requires each original to be kept or explicitly removed and binds the delivery route', async () => {
+  const { requests, chats, req, dir, send } = await fixture();
+  const { method, projectId, chatId } = req;
+  const scope = { method, projectId, chatId };
+  const originals = await chats.saveAttachments(
+    projectId,
+    chatId,
+    ['YQ==', 'Yg=='].map(data => ({ name: 'same.txt', mimeType: 'text/plain', data })),
+  );
+  await chats.appendMessage(projectId, chatId, {
+    role: 'user',
+    id: randomUUID(),
+    createdAt: Date.now(),
+    parts: [{ id: 't', type: 'text', text: 'original' }],
+    attachments: originals.map(({ path, name, mimeType }) => ({ path, name, mimeType })),
+  });
+  const files = async () => (await readdir(dir, { recursive: true })).filter(f => f.endsWith('.txt')).sort();
+  const before = await files();
+  const saved = (await requests.invoke({ ...scope, intent: 'restore' }, send)) as RestoredDraft;
+  const draft = {
+    text: 'edited',
+    draft: handoffDocument({ text: 'edited' }),
+    revision: 7,
+    id: randomUUID(),
+    origin: saved.origin,
+    attachments: saved.files.slice(1),
+  };
+  const review = { ...scope, intent: 'review' as const, route: 'queue' as const, draft };
+  await expect(requests.invoke(review, send)).rejects.toThrow('review');
+  await expect(
+    requests.invoke({ ...review, draft: { ...draft, removedAttachmentIds: [saved.files[1].attachmentId] } }, send),
+  ).rejects.toThrow('review');
+  const ticket = (await requests.invoke(
+    { ...review, draft: { ...draft, removedAttachmentIds: [saved.files[0].attachmentId] } },
+    send,
+  )) as ReviewTicket;
+  expect(await files()).toEqual(before);
+  const confirm = { ...scope, intent: 'confirm' as const, ...ticket };
+  await expect(requests.invoke({ ...confirm, revision: 8 }, send)).rejects.toThrow();
+  await expect(requests.invoke({ ...confirm, route: 'send' }, send)).rejects.toThrow();
+  await requests.invoke(confirm, send);
+  await expect(requests.invoke(confirm, send)).rejects.toThrow();
+  await expect(
+    requests.invoke({ ...scope, intent: 'send', handle: ticket.handle, route: 'send' }, send),
+  ).rejects.toThrow();
+  expect(send).not.toHaveBeenCalled();
+  await requests.invoke({ ...scope, intent: 'discard', handle: ticket.handle }, send);
+  expect(await files()).toEqual(before);
+  await requests.invoke({ ...scope, intent: 'discard', handle: req.handle }, send);
+  expect(await files()).toEqual(before.filter(f => f.endsWith('same.txt')));
 });
