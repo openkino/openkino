@@ -5,7 +5,7 @@ const reasons = {
   撤权: ['无权读取', 'No access'],
   old: ['旧附件，请核对内容', 'Check this older attachment'],
 };
-export function checkVisible({ item: { id, params: p }, v, at, check, init, refs }) {
+export function checkVisible({ item: { id, params: p }, v, at, check, init, refs, colors }) {
   const en = v === 'en' || (id === 'R09-RACE' && v === 'deny') || p.lang === 'en';
   const visible = (row, key) => {
     check(row?.ink.count && !row.ink.missed.length, key + ' glyph visibility');
@@ -14,6 +14,11 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
       key + ' hit targets',
     );
   };
+  const color = (row, expected, key) =>
+    check(
+      expected.every((n, i) => Math.abs(n - row?.thumbnail?.rgb?.[i]) <= 2),
+      key + ' composite thumbnail',
+    );
   const compliant = (row, key, pattern) => {
     visible(row, key);
     check(pattern.test(row?.text ?? ''), key + ' label');
@@ -21,6 +26,11 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
   if (p.method) {
     const m = at('history').detail;
     check(m?.time.length === 1 && m.time[0].text && m.files.length === 2, 'message identity and time');
+    visible(m?.time[0], 'message time');
+    m?.files.forEach((row, i) => {
+      visible(row, 'history ' + i);
+      color(row, colors[i], 'history ' + i);
+    });
     if (v === 'caption')
       check(m?.bubble[0]?.text === 'Picture caption' && m.controls[0]?.actions.length, 'caption controls');
     else check(m?.bubble.length === 0 && !m.controls.some(x => x.actions.length), 'no empty body or copy');
@@ -56,6 +66,7 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
     return;
   }
   if (id === 'R11-CHECK') {
+    visible(at('problems').detail?.lines[0], 'localized settings');
     if (v === 'en')
       check(
         /\bImage 1\b/.test(at('problems').panel?.text) && !at('problems').panel?.text.includes('图片'),
@@ -94,7 +105,11 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
       visible(row, key);
       check(row?.text.includes(ordinal(i)) && row.text.includes(original[i].name), key + ' ordinal and name');
       check(row?.source === source[i]?.id && !!row?.source, key + ' stable identity');
-      if (problem && (!i || old)) check(row?.text.includes(reasons[problem][Number(en)]), key + ' reason');
+      if (problem && (!i || old)) {
+        check(row?.text.includes(reasons[problem][Number(en)]), key + ' reason');
+        if (!old && editor) check(!row?.text.includes(en ? 'Kept' : '保留'), key + ' marked pending');
+      }
+      if (!problem || old || i) color(row, s === 'REPLACE' && !i ? [153, 17, 186] : colors[i], key);
       if (editor)
         check(
           row?.actions.some(x => x.name === 'attachment-remove') &&

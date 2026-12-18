@@ -8,7 +8,7 @@ export type FileIdentity = {
   ordinal: number;
   sourceId?: string;
   originalName?: string;
-  disposition?: 'kept' | 'replaced' | 'added' | 'removed';
+  disposition?: 'pending' | 'kept' | 'replaced' | 'added' | 'removed';
 };
 type Card = { name: string; id: string; url?: string; status?: AttachmentStatus; digest?: string };
 type Address = AttachmentKey & { projectId: string; chatId: string };
@@ -41,6 +41,7 @@ export function inputStatus(mime: string, data: string): AttachmentStatus {
 
 export function fileLabel(identity: FileIdentity, zh: boolean) {
   const labels = {
+    pending: zh ? '待处理' : 'Needs attention',
     kept: zh ? '保留' : 'Kept',
     replaced: zh ? '已替换' : 'Replaced',
     removed: zh ? '已移除' : 'Removed',
@@ -109,9 +110,10 @@ export function AttachmentCard({
   const key = JSON.stringify([address, card.digest]);
   const status = loaded?.status ?? card.status;
   const url = address ? loaded?.url : card.url;
-  const summary = <FileSummary identity={identity} name={card.name} status={status} />;
+  const display = usable(status) ? identity : { ...identity, disposition: 'pending' as const };
+  const summary = <FileSummary identity={display} name={card.name} status={status} />;
   const label =
-    fileLabel(identity, zh) +
+    fileLabel(display, zh) +
     ' · ' +
     card.name +
     (status && status !== 'ready' ? ' · ' + attachmentText(status, zh) : '');

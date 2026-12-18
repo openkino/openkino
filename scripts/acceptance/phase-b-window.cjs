@@ -280,6 +280,9 @@ module.exports = async ctx => {
       await reopen(false);
     }
     if (p.mode === '重启') await reopen();
+    const [x, y] = await run(() => center(q('[data-role=user] time')));
+    await ctx.move(x, y);
+    await wait(200);
     await take('history');
     for (let i = 0; i < p.count; i++) await open(history, i, 'image' + i);
   } else if (p.status) {

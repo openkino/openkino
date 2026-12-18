@@ -44,7 +44,15 @@ function measure(area) {
       ].every(([u, v]) => width && height && btn.contains(document.elementFromPoint(x + width * u, y + height * v)));
       return { name: btn.dataset.testid || btn.innerText, hit };
     });
-    return { text: el.innerText, source: el.dataset.sourceId ?? el.dataset.attachmentId, actions, glyphs };
+    const img = el.querySelector('img');
+    const thumbnail = img && box(img);
+    return {
+      thumbnail: thumbnail && { x: thumbnail.x + thumbnail.width / 2, y: thumbnail.y + thumbnail.height / 2 },
+      text: el.innerText,
+      source: el.dataset.sourceId ?? el.dataset.attachmentId,
+      actions,
+      glyphs,
+    };
   };
   const list = selector => [...root.querySelectorAll(selector)].map(detail);
   const b = box(root);
@@ -100,6 +108,12 @@ exports.inspect = async ({ test: { id, params: p, viewport }, dump, run }, tag, 
   const bytes = await region.ensureAlpha().raw().toBuffer();
   for (const list of Object.values(result).filter(Array.isArray))
     for (const row of list) {
+      if (row.thumbnail) {
+        const px = Math.floor((row.thumbnail.x - x) * scaleFactor),
+          py = Math.floor((row.thumbnail.y - y) * scaleFactor);
+        const offset = 4 * (py * width * scaleFactor + px);
+        row.thumbnail.rgb = [...bytes.subarray(offset, offset + 3)];
+      }
       const missed = [];
       let minimum = 255;
       for (const g of row.glyphs) {

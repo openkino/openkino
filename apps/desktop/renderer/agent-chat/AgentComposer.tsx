@@ -742,7 +742,7 @@ export function AgentComposer({
               <div>
                 {zh
                   ? `${refs.length} 个引用 · ${available} 个可用附件 · ${unresolved} 项待处理`
-                  : `${refs.length} references · ${available} available files · ${unresolved} to resolve`}
+                  : `${refs.length} reference${refs.length === 1 ? '' : 's'} · ${available} available file${available === 1 ? '' : 's'} · ${unresolved} to resolve`}
                 {unverified > 0 && (zh ? ` · ${unverified} 项待核对` : ` · ${unverified} to verify`)}
               </div>
             </div>
