@@ -180,7 +180,11 @@ export class ChatStore {
   publicState(pid: string, state: AgentChatState) {
     const material = this.material;
     return material
-      ? { ...state, messages: state.messages.map(m => material.publicMessage(pid, state.sessionId, m)) }
+      ? {
+          ...state,
+          chatScope: material.scope(pid, state.sessionId),
+          messages: state.messages.map(m => material.publicMessage(pid, state.sessionId, m)),
+        }
       : state;
   }
 

@@ -1,3 +1,5 @@
+import { useDesktopLanguage } from '../shared-ui/desktop-language';
+import { draftError } from './HistoryReview';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AgentChatActions,
@@ -31,7 +33,8 @@ export function useAgentChatIpcRuntime(
   initialState: AgentChatState,
   onSelectSource: (chat: AgentChatState) => void,
 ) {
-  const key = JSON.stringify([projectId, initialState.sessionId]);
+  const zh = useDesktopLanguage()?.locale === 'zh-CN';
+  const key = JSON.stringify([projectId, initialState.sessionId, initialState.chatScope]);
   const outbox = useMemo(
     () => new AgentOutbox(projectId, initialState.sessionId, request => window.studio.agentInvoke!(request)),
     [projectId, initialState.sessionId],
@@ -57,7 +60,12 @@ export function useAgentChatIpcRuntime(
       .reconcile()
       .then(unknown => {
         if (unknown && mounted.current)
-          setState(current => ({ ...current, error: 'Unconfirmed request. Check chat history before sending again.' }));
+          setState(current => ({
+            ...current,
+            error: zh
+              ? '发送状态待核对，请先检查聊天记录。'
+              : 'Unconfirmed request. Check chat history before sending again.',
+          }));
       })
       .catch(console.error);
     const unsubscribe = window.studio.onAgentEvent!(state.sessionId, event => {
@@ -142,8 +150,7 @@ export function useAgentChatIpcRuntime(
     };
     const without = (id: string) => itemsRef.current.filter(item => item.id !== id);
     const find = (id: string) => itemsRef.current.find(item => item.id === id)!;
-    const showError = (error: unknown) =>
-      setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) }));
+    const showError = (error: unknown) => setState(current => ({ ...current, error: draftError(error, zh) }));
     const drain = () => {
       if (pausedRef.current || busy.current || steering.current || !mounted.current) return;
       const [next, ...rest] = itemsRef.current;
@@ -254,7 +261,7 @@ export function useAgentChatIpcRuntime(
     };
     drainRef.current = drain;
     const actions: AgentChatActions = {
-      send: async (text, attachments, references, draft) => {
+      send: async (text, attachments, references, draft, approved) => {
         const data = {
           id: crypto.randomUUID(),
           text,
@@ -263,7 +270,9 @@ export function useAgentChatIpcRuntime(
           draft: draft ?? handoffDocument({ text, references }),
         };
         // Serialize admission only. A slow file must not let a later send overtake it.
-        const prepared = staging.current.then(() => outbox.stage(data));
+        const prepared = staging.current.then(() =>
+          approved ? { ...approved.draft, handle: approved.handle } : outbox.stage(data),
+        );
         staging.current = prepared.then(
           () => undefined,
           () => undefined,
@@ -272,7 +281,36 @@ export function useAgentChatIpcRuntime(
           showError(error);
           throw error;
         });
-        if (busy.current || steering.current || itemsRef.current.length || !mounted.current) {
+        if (approved) {
+          const queued = busy.current || steering.current || itemsRef.current.length > 0 || pausedRef.current;
+          if (
+            !mounted.current ||
+            (approved.route === 'send' && queued) ||
+            (approved.route === 'steer' && (!busy.current || steering.current))
+          ) {
+            await outbox.discard(item);
+            throw Error('review');
+          }
+          if (approved.route === 'steer') {
+            steering.current = true;
+            try {
+              const status = await outbox.deliver(item, 'steer');
+              if (status !== 'accepted') throw Error('route');
+              return;
+            } catch (error) {
+              if ((await outbox.status(item)) === 'absent') {
+                await outbox.discard(item);
+                throw error;
+              }
+              showError(error);
+              return;
+            } finally {
+              steering.current = false;
+              drain();
+            }
+          }
+        }
+        if (busy.current || steering.current || itemsRef.current.length || !mounted.current || pausedRef.current) {
           writeItems([...itemsRef.current, item]);
           drain();
           return;
@@ -341,6 +379,6 @@ export function useAgentChatIpcRuntime(
       },
     };
     return { actions, queue };
-  }, [invoke, key, outbox, onSelectSource, report, state.sessionId, state.source]);
+  }, [invoke, key, outbox, onSelectSource, report, state.sessionId, state.source, zh]);
   return { state, actions, queue: { ...queue, items, paused } };
 }

@@ -109,7 +109,7 @@ module.exports = async ({ root, name, test, dump }) => {
         attachments: m.attachments?.map(({ path: local, ...f }) => ({
           ...f,
           actual:
-            local && fs.existsSync(local) && !fs.lstatSync(local).isSymbolicLink()
+            local && fs.existsSync(local) && fs.lstatSync(local).mode & 0o400 && fs.realpathSync(local) === local
               ? hash(fs.readFileSync(local))
               : null,
         })),
@@ -297,7 +297,7 @@ module.exports = async ({ root, name, test, dump }) => {
     await corrupt(p.status ?? (p.kind ? v : '删除'));
   if (['REF', 'REPAIR'].includes(p.scenario)) await cfg({ type: 'delete_nodes', ids: [a] }, false);
   if (p.scenario === 'RENAME') await cfg({ type: 'patch_node', id: a, patch: { title: 'renamed' } }, false);
-  if (p.scenario === 'DEL' || p.scenario === 'UNDO') {
+  if (p.scenario === 'DEL') {
     await cfg({ type: 'delete_nodes', ids: [a] }, false);
     if (p.scenario === 'DEL') await cfg({ type: 'create_node', node: node(refs.replacementId, 125) }, false);
   }
@@ -317,6 +317,7 @@ module.exports = async ({ root, name, test, dump }) => {
     return snap('reopened');
   };
   await reload();
+  if (p.scenario === 'UNDO') await cfg({ type: 'delete_nodes', ids: [a] }, false);
   if (id === 'R09-QUEUE') {
     hold = true;
     const handle = await request('stage', { draft: make([a]) });

@@ -12,7 +12,7 @@ module.exports = async ctx => {
     await click(s);
     return true;
   };
-  const keyboard = async (s, k = 'Enter', code = 13) => {
+  const keyboard = async (s, k = ' ', code = 32) => {
     if (!(await exists(s))) return false;
     await run(s => q(s).focus(), s);
     await key(k, code);
@@ -318,21 +318,13 @@ module.exports = async ctx => {
     await take('sent');
   } else if (p.cacheMiB) {
     await take('first');
-    const steps = await run(() => {
-      const node = q('[data-testid=agent-message-attachment]');
-      let sc = node;
-      while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY)))
-        sc = sc.parentElement;
-      window.sc = sc;
-      return sc ? Math.ceil(sc.scrollHeight / sc.clientHeight) : 0;
-    });
-    for (let j = steps; j >= 0; j--) {
-      await run(i => (window.sc.scrollTop = window.sc.clientHeight * i), j);
+    for (let j = p.count - 1; j >= 0; j -= 3) {
+      await run(i => qa('[data-testid=agent-message-attachment]')[i]?.scrollIntoView({ block: 'center' }), j);
       await wait(110);
       await take('scroll' + j, false);
     }
     await take('last');
-    await press('[data-testid=agent-collapse]');
+    await press('.openkino-agent-collapse');
     await take('closed');
     bench.setChat(bench.other);
     await reopen(false);

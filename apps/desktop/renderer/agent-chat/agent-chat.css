@@ -2851,3 +2851,75 @@ textarea.openkino-widget-input {
   height: min(70vh, 760px);
   object-fit: contain;
 }
+
+.agent-restored {
+  margin: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--openkino-agent-tint);
+  border-radius: 8px;
+  font-size: 12px;
+  max-height: 128px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.agent-restored button,
+.agent-history-review button,
+.agent-replace {
+  color: inherit;
+  background: var(--openkino-agent-tint, #8882);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 7px;
+  margin: 2px;
+  cursor: pointer;
+}
+.agent-replace {
+  position: relative;
+  white-space: nowrap;
+}
+.agent-replace input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.agent-replace:focus-within {
+  outline: 2px solid currentColor;
+}
+.agent-history-review {
+  border: 1px solid #8885;
+  background: var(--ok-shell-panel);
+  color: var(--ok-shell-text);
+  width: min(460px, 90vw);
+  border-radius: 14px;
+  padding: 22px;
+  max-height: 75vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.agent-history-review::backdrop {
+  background: #0008;
+}
+.agent-history-review h3 {
+  margin-top: 0;
+}
+.agent-review-text {
+  white-space: pre-wrap;
+}
+.agent-history-review img {
+  height: 46px;
+  vertical-align: middle;
+  margin: 3px;
+}
+.agent-history-review footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.agent-history-review button:last-child {
+  background: var(--ok-shell-text);
+  color: var(--ok-shell-panel);
+}

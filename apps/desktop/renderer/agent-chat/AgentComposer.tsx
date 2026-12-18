@@ -1,3 +1,11 @@
+import { HistoryReview, draftError, type Recovery, type Review } from './HistoryReview';
+import type {
+  AgentDraft,
+  ReviewTicket,
+  RestoredDraft,
+  SubmissionRequest,
+  SubmissionHandle,
+} from '../../../../packages/shared/ipc/agent-submission';
 import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
 import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
@@ -131,6 +139,7 @@ export const readAttachment = (file: File) =>
   });
 
 // File data is far larger than localStorage allows, so attachments survive chat switches but not a restart.
+const recoveredDrafts = new Map<string, { draft: PromptDocument; recovery: Recovery }>();
 const draftAttachments = new Map<string, ComposerAttachment[]>();
 
 export function AgentComposer({
@@ -147,9 +156,11 @@ export function AgentComposer({
 }: AgentComposerProps) {
   const copy = useDesktopCopy();
   const locale = useDesktopLanguage()?.locale ?? 'en';
-  const draftKey = `openkino-agent-draft:${project.id}:${state.sessionId}`;
-  const historyKey = `openkino-agent-history:${project.id}`;
+  const draftKey = `openkino-agent-draft:${project.id}:${state.sessionId}` + (state.chatScope ?? '');
+  const zh = locale === 'zh-CN';
   const [document, setDocument] = useState(() => {
+    const history = recoveredDrafts.get(draftKey);
+    if (history) return history.draft;
     const saved = localStorage.getItem(draftKey);
     return saved ? (JSON.parse(saved).document as PromptDocument) : promptDocumentFromText('');
   });
@@ -158,11 +169,30 @@ export function AgentComposer({
   const [openTool, setOpenTool] = useState<'style'>();
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
-  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [recovery, setRecovery] = useState<Recovery | undefined>(() => recoveredDrafts.get(draftKey)?.recovery);
+  const [review, setReview] = useState<Review>();
+  const [issue, setIssue] = useState('');
+  const [replace, setReplace] = useState<string>();
+  const [steer, setSteer] = useState(false);
+  const revision = useRef(0),
+    loading = useRef(0),
+    composing = useRef(false),
+    pending = useRef(false),
+    alive = useRef(true),
+    ticketRef = useRef<ReviewTicket | undefined>(undefined);
+  const refs = [...documentReferences(document), ...(recovery?.separate ?? [])];
+  const missing = refs.filter(
+    ref => recovery?.missing.includes(ref.nodeId) || !project.nodes.some(n => n.id === ref.nodeId),
+  );
+  const blocked = recovery && missing.length > 0;
+
   const text = promptDocumentText(document).trim();
-  const canSend = (text.length > 0 || attachments.length > 0) && attachments.every(file => usable(file.status));
+  const canSend =
+    !blocked &&
+    (text.length > 0 || attachments.length > 0 || !!recovery?.separate.length) &&
+    attachments.every(file => usable(file.status));
   // Text typed during a turn queues behind it, so the slot only stops when there is nothing to send.
-  const showStop = state.running && !canSend;
+  const showStop = state.running && !canSend && !recovery;
   const editor = useRef<PromptEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const references = useMemo(() => mentionReferences(project, selection), [project, selection]);
@@ -192,23 +222,92 @@ export function AgentComposer({
     if (focusRequest) editor.current!.focus();
   }, [focusRequest]);
 
+  const submission = (payload: Omit<SubmissionRequest, 'method' | 'projectId' | 'chatId'> & Record<string, unknown>) =>
+    window.studio.agentInvoke!({
+      method: 'submission',
+      projectId: project.id,
+      chatId: state.sessionId,
+      ...payload,
+    } as SubmissionRequest);
+  const discard = (ticket?: ReviewTicket) => {
+    if (ticket) void submission({ intent: 'discard', handle: ticket.handle }).catch(() => undefined);
+  };
+  const cancelReview = () => {
+    discard(ticketRef.current);
+    ticketRef.current = undefined;
+    setReview(undefined);
+    requestAnimationFrame(() => editor.current?.focus());
+  };
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      loading.current++;
+      discard(ticketRef.current);
+    };
+  }, [draftKey]);
+  useLayoutEffect(() => {
+    revision.current++;
+    if (ticketRef.current) cancelReview();
+  }, [document, attachments, styleId, recovery, steer, state.running]);
   useEffect(() => {
-    localStorage.setItem(draftKey, JSON.stringify({ document }));
+    if (recovery) {
+      recoveredDrafts.set(draftKey, { draft: document, recovery });
+      localStorage.removeItem(draftKey);
+    } else {
+      recoveredDrafts.delete(draftKey);
+      localStorage.setItem(draftKey, JSON.stringify({ document }));
+    }
     draftAttachments.set(draftKey, attachments);
-  }, [draftKey, document, attachments]);
+  }, [draftKey, document, attachments, recovery]);
+
+  const restore = async () => {
+    const epoch = ++loading.current,
+      initial = revision.current;
+    try {
+      const result = (await submission({ intent: 'restore' })) as RestoredDraft | null;
+      if (
+        !result ||
+        !alive.current ||
+        epoch !== loading.current ||
+        initial !== revision.current ||
+        composing.current ||
+        promptDocumentText(editor.current!.getDocument())
+      )
+        return;
+      const { origin, draft, files, missing, separate } = result;
+      setRecovery({ origin, missing, separate, removed: [] });
+      setDocument(draft);
+      setIssue('');
+      setAttachments(files.map(f => ({ ...composerAttachment(f), id: f.attachmentId, status: f.status })));
+      editor.current?.focus();
+    } catch (e) {
+      if (alive.current) setIssue(draftError(e, zh));
+    }
+  };
 
   useEffect(() => {
     const root = editor.current!.getElement()!;
     const keydown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229) return;
+      if (event.isComposing || event.keyCode === 229 || composing.current) return;
       const current = promptDocumentText(editor.current!.getDocument());
-      if (!slashOpen && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && !current.trim()) {
-        const history = JSON.parse(localStorage.getItem(historyKey) ?? '[]') as string[];
-        if (!history.length) return;
+      if (
+        event.key === 'ArrowUp' &&
+        !event.repeat &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !current &&
+        !recovery &&
+        !attachments.length &&
+        !slashOpen &&
+        !openTool &&
+        !root.ownerDocument.querySelector('[data-testid=agent-mention-menu],[role=menu],[role=listbox]')
+      ) {
         event.preventDefault();
-        const next = Math.max(-1, Math.min(history.length - 1, historyIndex + (event.key === 'ArrowUp' ? 1 : -1)));
-        setHistoryIndex(next);
-        setDocument(promptDocumentFromText(next < 0 ? '' : history[history.length - 1 - next]));
+        event.stopPropagation();
+        void restore();
         return;
       }
       // Only a leading slash is a command; a slash inside a sentence is just text.
@@ -219,7 +318,7 @@ export function AgentComposer({
     };
     root.addEventListener('keydown', keydown, true);
     return () => root.removeEventListener('keydown', keydown, true);
-  }, [historyKey, historyIndex, slashOpen]);
+  }, [draftKey, recovery, attachments, openTool, slashOpen]);
 
   useEffect(() => {
     if (prefill === undefined) return;
@@ -227,8 +326,16 @@ export function AgentComposer({
     editor.current!.focus();
   }, [prefill]);
 
-  const addFiles = (files: File[]) =>
-    void Promise.all(files.map(readAttachment)).then(added => setAttachments(current => [...current, ...added]));
+  const reading = useRef(Promise.resolve());
+  const addFiles = (files: File[]) => {
+    loading.current++;
+    reading.current = reading.current
+      .then(async () => {
+        const added = await Promise.all(files.map(readAttachment));
+        if (alive.current) setAttachments(current => [...current, ...added]);
+      })
+      .catch(e => setIssue(draftError(e, zh)));
+  };
 
   // The whole panel is a drop target; a file dropped on the message list must not leave the app.
   useEffect(() => {
@@ -284,21 +391,136 @@ export function AgentComposer({
     handoff.handled(request.id, sending);
   }, [request?.id]);
 
-  const submit = () => {
-    if (!canSend) return;
-    const sent = document;
-    const files = attachments;
+  const reset = () => {
     setDocument(promptDocumentFromText(''));
     setAttachments([]);
+    setRecovery(undefined);
+    setIssue('');
+    setSteer(false);
     setSlashOpen(false);
-    setHistoryIndex(-1);
-    const history = JSON.parse(localStorage.getItem(historyKey) ?? '[]') as string[];
-    localStorage.setItem(historyKey, JSON.stringify([...history.filter(item => item !== text), text].slice(-50)));
-    const context = [styleId && `\n\n[设计风格: ${styleId}]`].filter(Boolean).join('');
-    send(text + context, sent, documentReferences(sent), files);
-    editor.current!.focus();
+    setReplace(undefined);
+    editor.current?.focus();
+  };
+  const failReview = (error: unknown) => {
+    setIssue(draftError(error, zh));
+    const item = /#(\d+) /.exec(String(error));
+    if (item)
+      setAttachments(files => files.map((f, i) => (i + 1 === Number(item[1]) ? { ...f, status: 'changed' } : f)));
+    const failed = refs.filter(r => String(error).includes(': ' + r.nodeId + '.'));
+    if (failed.length) setRecovery(r => r && { ...r, missing: [...r.missing, ...failed.map(x => x.nodeId)] });
+  };
+  const beginReview = async (message: string) => {
+    if (!recovery || pending.current || review) return;
+    pending.current = true;
+    setIssue('');
+    const current = revision.current;
+    const draft: AgentDraft = {
+      id: crypto.randomUUID(),
+      revision: current,
+      origin: recovery.origin,
+      removed: recovery.removed,
+      text: message,
+      draft: document,
+      references: refs,
+      attachments: attachments.map(({ name, mimeType, data, source }) => ({ name, mimeType, data, source })),
+    };
+    const route = state.running || queue?.items.length ? (steer && !attachments.length ? 'steer' : 'queue') : 'send';
+    try {
+      const ticket = (await submission({ intent: 'review', draft, route })) as ReviewTicket;
+      if (current !== revision.current || !alive.current) {
+        discard(ticket);
+        return;
+      }
+      ticketRef.current = ticket;
+      setReview({ ticket, draft });
+    } catch (e) {
+      if (alive.current) failReview(e);
+    } finally {
+      pending.current = false;
+    }
+  };
+  const confirm = async () => {
+    if (
+      !review ||
+      pending.current ||
+      ticketRef.current !== review.ticket ||
+      review.ticket.revision !== revision.current
+    )
+      return;
+    const { ticket, draft } = review;
+    ticketRef.current = undefined;
+    pending.current = true;
+    try {
+      const handle = (await submission({ intent: 'confirm', ...ticket })) as SubmissionHandle;
+      if (!alive.current || ticket.revision !== revision.current) {
+        discard(ticket);
+        return;
+      }
+      setReview(undefined);
+      const task = actions.send(draft.text, draft.attachments, draft.references, draft.draft, {
+        draft,
+        handle,
+        route: ticket.route,
+      });
+      reset();
+      try {
+        await task;
+      } catch (e) {
+        if (alive.current) {
+          setDocument(current => appendDocument(current, document));
+          setRecovery(recovery);
+          setAttachments(current => [...current, ...attachments]);
+          failReview(e);
+        } else {
+          recoveredDrafts.set(draftKey, { draft: document, recovery: recovery! });
+          draftAttachments.set(draftKey, attachments);
+        }
+      }
+    } catch (e) {
+      discard(ticket);
+      setReview(undefined);
+      if (alive.current) failReview(e);
+    } finally {
+      pending.current = false;
+    }
+  };
+  const submit = () => {
+    if (!canSend || pending.current) return;
+    const context = styleId ? '\n\n[设计风格: ' + styleId + ']' : '';
+    if (recovery) {
+      void beginReview(text + context);
+      return;
+    }
+    reset();
+    send(text + context, document, documentReferences(document), attachments);
   };
 
+  const changeReference = (old: string, next?: string) => {
+    const node = project.nodes.find(n => n.id === next);
+    setDocument(doc =>
+      normalizePromptDocument({
+        ...doc,
+        parts: doc.parts.flatMap(part =>
+          part.type === 'reference' && part.sourceNodeId === old
+            ? node
+              ? [{ ...part, sourceNodeId: node.id, edgeId: node.id, label: node.title }]
+              : []
+            : [part],
+        ),
+      }),
+    );
+    setRecovery(
+      r =>
+        r && {
+          ...r,
+          missing: r.missing.filter(id => id !== old),
+          removed: [...r.removed, old],
+          separate: r.separate.filter(q => q.nodeId !== old),
+        },
+    );
+    setReplace(undefined);
+    setIssue('');
+  };
   // The menu follows a leading "/query"; a space or a cleared slash ends it.
   // Internal agent helpers (canvas rules, openkino-form reply blocks) are loaded silently by tools rather than surfaced as user / commands.
   const internalSlashSkills = new Set(['openkino-canvas', 'openkino-widget-forms']);
@@ -336,6 +558,15 @@ export function AgentComposer({
 
   const editQueued = (id: string) => {
     const item = queue!.take(id);
+    if (item.origin)
+      setRecovery({
+        origin: item.origin,
+        missing: [],
+        separate: (item.references ?? []).filter(
+          r => !documentReferences(item.draft!).some(t => t.nodeId === r.nodeId),
+        ),
+        removed: item.removed ?? [],
+      });
     setDocument(current => appendDocument(current, item.draft as PromptDocument));
     setAttachments(current => [...current, ...(item.attachments ?? []).map(composerAttachment)]);
     editor.current!.focus();
@@ -376,6 +607,10 @@ export function AgentComposer({
                 }
               : undefined
           }
+          onCompositionChange={value => {
+            composing.current = value;
+            if (value) loading.current++;
+          }}
           onChange={setDocument}
           onSubmit={submit}
           onPasteFiles={addFiles}
@@ -401,15 +636,96 @@ export function AgentComposer({
             ))}
           </div>
         )}
+        {review && (
+          <HistoryReview
+            title={state.title ?? state.sessionId}
+            review={review}
+            cancel={cancelReview}
+            confirm={() => void confirm()}
+          />
+        )}
+        {issue && (
+          <div role='alert' data-testid='agent-issue'>
+            {issue}
+          </div>
+        )}
+        {recovery && (
+          <section className='agent-restored' aria-live='polite'>
+            <div>
+              {zh ? '已恢复，发送前请核对' : 'Recovered · review before sending'} · {refs.length}{' '}
+              {zh ? '个引用' : 'references'} · {attachments.filter(f => usable(f.status)).length}{' '}
+              {zh ? '个可用附件' : 'available files'}
+            </div>
+            {refs.map(({ nodeId }, index) => {
+              const invalid = missing.some(q => q.nodeId === nodeId);
+              return (
+                <div key={nodeId + index} data-testid={invalid ? 'agent-issue' : undefined}>
+                  {nodeId} {invalid && (zh ? '不可用' : 'Unavailable')}
+                  <button type='button' data-testid='repair-reference' onClick={() => setReplace(nodeId)}>
+                    {zh ? '重选' : 'Replace'}
+                  </button>
+                  <button type='button' onClick={() => changeReference(nodeId)}>
+                    {zh ? '移除' : 'Remove'}
+                  </button>
+                  {replace === nodeId &&
+                    project.nodes.map(n => (
+                      <button
+                        type='button'
+                        key={n.id}
+                        data-replacement={n.id}
+                        onClick={() => changeReference(nodeId, n.id)}
+                      >
+                        {n.title} · {n.id}
+                      </button>
+                    ))}
+                </div>
+              );
+            })}
+            {state.running && queue?.steerable && !attachments.length && (
+              <button
+                type='button'
+                data-testid='agent-route-steer'
+                aria-pressed={steer}
+                onClick={() => setSteer(value => !value)}
+              >
+                {steer ? (zh ? '改为排队' : 'Queue instead') : zh ? '引导当前轮次' : 'Steer current turn'}
+              </button>
+            )}
+            {state.running && (!steer || !!attachments.length) && (
+              <div>{zh ? '确认后完整排队' : 'Queue after confirmation'}</div>
+            )}
+          </section>
+        )}
         {attachments.length > 0 && (
           <div className='openkino-agent-attachments'>
             {attachments.map(file => (
               <AttachmentCard key={file.id} card={file}>
+                {recovery && (
+                  <label className='agent-replace'>
+                    {zh ? '补选' : 'Replace'}
+                    <input
+                      data-testid='attachment-replace'
+                      type='file'
+                      onChange={async e => {
+                        const selected = e.target.files?.[0];
+                        if (!selected) return;
+                        const replacement = await readAttachment(selected);
+                        setAttachments(current => current.map(f => (f.id === file.id ? replacement : f)));
+                        setIssue('');
+                        setRecovery(r => r && { ...r, removed: [...r.removed, file.name] });
+                      }}
+                    />
+                  </label>
+                )}
                 <button
                   data-testid='attachment-remove'
                   type='button'
                   aria-label={copy.remove(file.name)}
-                  onClick={() => setAttachments(current => current.filter(item => item.id !== file.id))}
+                  onClick={() => {
+                    setAttachments(current => current.filter(item => item.id !== file.id));
+                    setIssue('');
+                    setRecovery(r => r && { ...r, removed: [...r.removed, file.name] });
+                  }}
                 >
                   <X aria-hidden='true' />
                 </button>

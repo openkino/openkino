@@ -191,6 +191,7 @@ export interface AgentElicitation {
 export type AgentElicitationAnswer =
   { action: 'accept'; content: Record<string, AgentElicitationValue> } | { action: 'decline' } | { action: 'cancel' };
 export interface AgentChatState {
+  chatScope?: string;
   sessionId: string;
   source: AgentSource;
   model: string;
