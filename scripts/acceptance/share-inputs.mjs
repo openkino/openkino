@@ -1,10 +1,12 @@
 // Provide non-Mac workers with the same synthetic movie and a fresh mask
 // reference. This is fixture generation only. No result is exported.
+import { requireIsolatedJob } from './desktop-session.mjs';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { desktop, spec } from './desktop.mjs';
 import { hashFiles } from './manifest.mjs';
+requireIsolatedJob();
 const dir = resolve(process.argv[2]),
   root = join(dir, 'prepare'),
   out = join(dir, 'shared');

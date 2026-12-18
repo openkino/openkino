@@ -1,3 +1,4 @@
+import { requireIsolatedJob } from '../../scripts/acceptance/desktop-session.mjs';
 import { _electron, expect } from '@playwright/test';
 import { mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { profileEnv } from '../project-isolation/fixture-process.js';
@@ -5,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export async function withOfflineCanvas(agentOpen, run) {
+  requireIsolatedJob();
   const root = await mkdtemp(path.join(await realpath(tmpdir()), 'openkino-e2e-'));
   const session = path.join(root, 'session.json');
   await writeFile(session, JSON.stringify({ access_token: 'offline-test-token' }));

@@ -8,6 +8,7 @@ permissions:
   contents: read
 
 env:
+  OPENKINO_DESKTOP_TEST_JOB: ${{ github.run_id }}-${{ github.run_attempt }}
   ACCEPTANCE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
   ACCEPTANCE_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
   ACCEPTANCE_BATCH: ${{ github.run_id }}-${{ github.run_attempt }}

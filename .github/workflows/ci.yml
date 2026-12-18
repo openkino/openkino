@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  OPENKINO_DESKTOP_TEST_JOB: ${{ github.run_id }}-${{ github.run_attempt }}
   NODE_VERSION: "22"
   PNPM_VERSION: "12.29.0"
 

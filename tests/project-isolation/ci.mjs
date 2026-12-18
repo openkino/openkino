@@ -1,5 +1,6 @@
 // Separate the Vitest partition from the opt-in real desktop entrypoints.
 // Both commands verify observed results, including dynamically generated tests.
+import { requireIsolatedJob } from '../../scripts/acceptance/desktop-session.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { constants, promises as fs } from 'node:fs';
@@ -191,6 +192,7 @@ export function checkDesktop(lines, expected, version) {
 }
 
 async function desktop(canvas = false) {
+  requireIsolatedJob();
   assert.ok(['darwin', 'win32'].includes(process.platform));
   const dest = path.resolve('release/node-runtime', path.basename(node));
   await fs.mkdir(path.dirname(dest), { recursive: true });

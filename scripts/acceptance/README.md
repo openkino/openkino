@@ -1,5 +1,24 @@
 # Full desktop acceptance
 
+### Launch isolation
+
+The default on a workstation is to run only non-window checks. The full
+entry point builds and seals the package without starting it. It records
+desktop, canvas, GPU and packaged interactions as blocked and exits
+nonzero. The same restriction applies to direct launches, fixture generation,
+filtered replays and project isolation. R10 transport observations are retained
+even where the renderer part cannot run. Do not count partial observations.
+Use Node or happy-dom to test editor and action logic on a shared host.
+
+A hidden BrowserWindow cannot prevent process startup from activating a Mac.
+The native drivers require a dedicated disposable hosted workflow job matching
+the current runner workspace, run and attempt. Generic CI flags and test
+profile settings do not grant access. Do not emulate the workflow on a user
+desktop. The launch guard prevents accidental starts. It gives no authority
+to attest hardware or to merge. Hardware qualification still requires an
+independent, isolated execution environment with the required display.
+All native replay examples below assume such isolation.
+
 Use a clean history including the performance baseline in cases-v1.json.
 On macOS arm64 install the pinned Node, Electron, film and media dependencies
 in a disposable environment. Use the supported local caches or prepare them

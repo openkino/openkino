@@ -1,4 +1,5 @@
 // Build with OPENKINO_FAST_BUILD=1 pnpm build. Use only the offline entrypoint.
+import { requireIsolatedJob } from '../../scripts/acceptance/desktop-session.mjs';
 import { _electron } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -93,6 +94,7 @@ function checkRetirement(stages, drawing) {
 }
 
 async function run(root, headless, test, legacy = false) {
+  requireIsolatedJob();
   const args = [
     'tests/e2e/offline-main.cjs',
     '--use-mock-keychain',

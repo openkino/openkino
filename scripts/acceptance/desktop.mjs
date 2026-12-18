@@ -1,3 +1,4 @@
+import { requireIsolatedJob } from './desktop-session.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, openSync, closeSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -8,6 +9,7 @@ import electron from 'electron';
 export const beforeSubtitleFix = 'b0b2f02f13a8b19d3757464f7c773906092f9c87';
 export const spec = JSON.parse(readFileSync(new URL('cases-v1.json', import.meta.url)));
 export function desktop(root, name, dir, item, extras = {}) {
+  requireIsolatedJob();
   const { locale, viewportCssPx: viewport, dpr } = spec.environment;
   const { id, params, fixture } = item;
   const test = { id, params, fixture: spec.fixtures[fixture], locale, viewport, ...extras };

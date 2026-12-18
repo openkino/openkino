@@ -1,3 +1,4 @@
+import { requireIsolatedJob } from './desktop-session.mjs';
 import { seed } from './journey-data.mjs';
 // Drive the unmodified production executable. Only the child's loopback Node
 // inspector (allocated by the OS) is used to install the external fixture.
@@ -136,6 +137,7 @@ async function launch(app, profile, config) {
 }
 
 export async function journey(root, folder, item, app) {
+  requireIsolatedJob();
   if (!app) throw Error('Missing production package');
   const profile = realpathSync(mkdtempSync(join(tmpdir(), 'kino-journey-')));
   mkdirSync(join(profile, 'electron'));

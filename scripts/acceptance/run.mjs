@@ -1,3 +1,4 @@
+import { requireIsolatedJob } from './desktop-session.mjs';
 import { journey } from './journey.mjs';
 import { checkJourneys } from './journey-check.mjs';
 import { packageProof } from './package-proof.mjs';
@@ -164,6 +165,7 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     errors = [],
     completed = [];
   mkdirSync(folder);
+  let blocked = false;
   const control = spec.detectorControls.find(c => c.parentId === id);
   const check = (ok, k) => {
     if (!ok) errors.push(k);
@@ -182,6 +184,9 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     return target;
   };
   try {
+    // Run the offline transport even when its required renderer observation
+    // is unavailable. A partial observation can never pass a desktop case.
+    if (r !== 'X02' && r !== 'R10' && !(id === 'R01-MASK' && target !== 'darwin-arm64')) requireIsolatedJob();
     if (r === 'X01') {
       if (packageError) throw Error(packageError);
       await journey(root, folder, item, app);
@@ -360,13 +365,6 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
       observed.push(normal);
       errors.push(...checkSend(item, normal));
       completed.push('adapter');
-      if (rendererCases.has(id)) {
-        const ui = read(
-          windowRun('renderer', name, { refs: spec.fixtures.引用, files: spec.fixtures.附件 }),
-          'composer',
-        );
-        errors.push(...checkComposer(item, ui));
-      }
       if (control) {
         const fault = structuredClone(normal);
         fault.wire[1].prompt = fault.wire[1].prompt.replace(/<user_references>[^]*?<\/user_references>/, '');
@@ -375,10 +373,18 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
         observed.push({ fault, caught });
         check(caught.includes('adapter ids'), 'steer control');
       }
+      if (rendererCases.has(id)) {
+        const ui = read(
+          windowRun('renderer', name, { refs: spec.fixtures.引用, files: spec.fixtures.附件 }),
+          'composer',
+        );
+        errors.push(...checkComposer(item, ui));
+      }
     } else throw Error('Missing driver');
   } catch (e) {
+    blocked = e.code === 'DESKTOP_BLOCKED' && !errors.length;
     errors.push(e.message);
-    console.error(e);
+    if (!blocked) console.error(e);
   }
   const contract = registration(item, target);
   check(same([...completed].sort(), [...contract.variants].sort()), 'incomplete variants');
@@ -402,7 +408,7 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
           : (o.caught ?? o.length ?? Object.keys(o)),
     ),
     errors,
-    status: packageError && r === 'X01' ? 'blocked' : errors.length ? 'fail' : 'pass',
+    status: blocked || (packageError && r === 'X01') ? 'blocked' : errors.length ? 'fail' : 'pass',
     durationMs: Date.now() - start,
     evidenceUri: id + '/files.json',
     evidenceSha256: digest(readFileSync(join(folder, 'files.json'))),

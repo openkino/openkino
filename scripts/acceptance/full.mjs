@@ -1,5 +1,6 @@
 // One fresh, unfiltered batch per invocation. This runner never issues a merge
 // verdict. The protected verifier also requires the existing CI workflow.
+import { desktopBlock, isolatedJob } from './desktop-session.mjs';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -116,7 +117,23 @@ const ciTest = mode =>
   );
 ciTest('native');
 ciTest('services');
-if (suites.includes('desktop')) {
+if (suites.includes('desktop') && !isolatedJob()) {
+  // Never spawn a GUI driver or move a staged runtime on a shared host.
+  for (const name of ['desktop', 'canvas']) {
+    const log = name + '.log';
+    writeFileSync(join(ci, log), desktopBlock + '\n', { flag: 'wx' });
+    records.push({
+      name,
+      status: 'blocked',
+      code: null,
+      log,
+      digest: digest(readFileSync(join(ci, log))),
+      error: desktopBlock,
+    });
+    console.log(name, 'blocked', desktopBlock);
+  }
+  save();
+} else if (suites.includes('desktop')) {
   // CI exercises its own Node binary. Never overwrite a staged runtime.
   const staged = resolve('release/node-runtime'),
     saved = join(root, 'package-runtime');

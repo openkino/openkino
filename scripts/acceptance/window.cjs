@@ -3,7 +3,7 @@ const { app, BrowserWindow, contentTracing } = require('electron');
 const fs = require('node:fs'),
   path = require('node:path');
 const { root, name, dir, test } = JSON.parse(process.env.CASE);
-app.dock?.hide();
+app.setActivationPolicy?.('prohibited');
 app.setPath('sessionData', app.getPath('userData'));
 const blocked = [];
 app.on('session-created', s =>

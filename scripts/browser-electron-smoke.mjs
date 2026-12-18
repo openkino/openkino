@@ -1,3 +1,4 @@
+import { requireIsolatedJob } from './acceptance/desktop-session.mjs';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, stat } from 'node:fs/promises';
@@ -8,6 +9,7 @@ import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import electron from 'electron';
 
+requireIsolatedJob();
 const exec = promisify(execFile);
 const root = await mkdtemp(join(tmpdir(), 'openkino-browser-smoke-'));
 const dataDir = join(root, 'studio');
