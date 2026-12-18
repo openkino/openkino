@@ -73,6 +73,8 @@ export type AgentPart =
     };
 /** A canvas node the user attached with an explicit @ mention. */
 export interface AgentUserReference {
+  /** Set only in a public transcript when live node data must not be shown. */
+  denied?: boolean;
   revision?: string;
   nodeId: string;
   role?: 'reference' | 'first-frame' | 'last-frame';

@@ -146,8 +146,20 @@ it('requires each original to be kept or explicitly removed and binds the delive
   await expect(
     requests.invoke({ ...review, draft: { ...draft, removedAttachmentIds: [saved.files[1].attachmentId] } }, send),
   ).rejects.toThrow('review');
+  const originalsById = saved.files.map(({ attachmentId, name, unverified }) => ({ attachmentId, name, unverified }));
+  const removedAttachmentIds = [saved.files[0].attachmentId];
+  for (const originalFiles of [
+    originalsById.slice().reverse(),
+    [{ ...originalsById[0], replacementIndex: 0 }, originalsById[1]],
+    [{ ...originalsById[0], unverified: false }, originalsById[1]],
+    [{ ...originalsById[0], name: 'renamed.txt' }, originalsById[1]],
+  ]) {
+    await expect(
+      requests.invoke({ ...review, draft: { ...draft, removedAttachmentIds, originalFiles } }, send),
+    ).rejects.toThrow('review');
+  }
   const ticket = (await requests.invoke(
-    { ...review, draft: { ...draft, removedAttachmentIds: [saved.files[0].attachmentId] } },
+    { ...review, draft: { ...draft, removedAttachmentIds, originalFiles: originalsById } },
     send,
   )) as ReviewTicket;
   expect(await files()).toEqual(before);

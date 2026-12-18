@@ -284,7 +284,8 @@ function ReferenceChip({
   project: Project;
   onLocate?: (nodeId: string) => void;
 }) {
-  const node = project.nodes.find(item => item.id === reference.nodeId);
+  const zh = useDesktopLanguage()?.locale === 'zh-CN';
+  const node = reference.denied ? undefined : project.nodes.find(item => item.id === reference.nodeId);
   const t = useDesktopMessage();
   if (!node)
     return (
@@ -294,7 +295,8 @@ function ReferenceChip({
         data-node-id={reference.nodeId}
         data-deleted='true'
       >
-        {label ?? reference.nodeId} · {t('reference.deleted')}
+        {label ?? (zh ? '历史引用' : 'Previous reference')} ·{' '}
+        {reference.denied ? (zh ? '无权读取' : 'No access') : t('reference.deleted')}
       </span>
     );
   const asset = node.assetId ? project.assets[node.assetId] : undefined;
@@ -359,6 +361,9 @@ export const UserMessage = memo(function UserMessage({
   const findQuery = useContext(AgentFindQueryContext);
   // A match clipped by the fold could never be scrolled into view.
   const folded = text.length > 420 && !expanded && !(findQuery && text.toLowerCase().includes(findQuery.toLowerCase()));
+  const hasBody = message.document
+    ? message.document.parts.some(part => part.type !== 'text' || !!part.text.trim())
+    : !!text.trim();
   const mentioned = new Set<string>();
   const inlineText =
     message.document?.parts.map((part, i) => {
@@ -369,7 +374,7 @@ export const UserMessage = memo(function UserMessage({
         <ReferenceChip
           key={part.id}
           label={part.label}
-          reference={{ nodeId: part.sourceNodeId }}
+          reference={message.references?.find(ref => ref.nodeId === part.sourceNodeId) ?? { nodeId: part.sourceNodeId }}
           project={project}
           onLocate={onLocate}
         />
@@ -388,18 +393,22 @@ export const UserMessage = memo(function UserMessage({
       {message.attachments?.length ? (
         <HistoryAttachments files={message.attachments} projectId={projectId} chatId={chatId} messageId={message.id} />
       ) : null}
-      <div className='openkino-agent-user-bubble' data-part-type='text' data-streaming={false} data-folded={folded}>
-        {inlineText}
-      </div>
+      {hasBody && (
+        <div className='openkino-agent-user-bubble' data-part-type='text' data-streaming={false} data-folded={folded}>
+          {inlineText}
+        </div>
+      )}
       {extra?.length ? <UserReferences references={extra} project={project!} onLocate={onLocate} /> : null}
-      <div className='openkino-agent-user-actions'>
-        {text.length > 420 && (
-          <button type='button' className='openkino-agent-user-fold' onClick={() => setExpanded(value => !value)}>
-            {t(expanded ? 'agentMessage.collapsePrompt' : 'agentMessage.expandPrompt')}
-          </button>
-        )}
-        <CopyAction text={text} />
-      </div>
+      {!!text.trim() && (
+        <div className='openkino-agent-user-actions'>
+          {text.length > 420 && (
+            <button type='button' className='openkino-agent-user-fold' onClick={() => setExpanded(value => !value)}>
+              {t(expanded ? 'agentMessage.collapsePrompt' : 'agentMessage.expandPrompt')}
+            </button>
+          )}
+          <CopyAction text={text} />
+        </div>
+      )}
     </div>
   );
 });

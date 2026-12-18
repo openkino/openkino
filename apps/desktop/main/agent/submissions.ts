@@ -77,7 +77,7 @@ export class AgentSubmissions {
   ) {
     this.receipts = new TurnReceipts(directory);
     const account = access.account ?? (() => 'local');
-    this.material = chats.material = new ChatMaterial(chats, account, access.accountId ?? account);
+    this.material = chats.material = new ChatMaterial(chats, account, access.accountId ?? account, access.canRead);
   }
 
   private scope(projectId: string, chatId: string) {
@@ -134,11 +134,13 @@ export class AgentSubmissions {
         attachmentId,
         source,
         status: result.status,
+        unverified: !file.digest,
         data: result.data ?? '',
       });
     }
     if (this.scope(pid, cid) !== scope) throw unavailable('chat');
-    return { origin, draft, separate, missing, files };
+    const denied = missing.filter(id => this.access.canRead?.(pid, id) === false);
+    return { origin, draft, separate, missing, denied, files };
   }
 
   // Only files created by this stage are eligible for removal. Never follow
@@ -183,13 +185,35 @@ export class AgentSubmissions {
       const sourceIds = attachments.flatMap(f => (f.source ? [f.source.attachmentId] : []));
       const handled = [...sourceIds, ...(draft.removedAttachmentIds ?? [])];
       const original = (previous.attachments ?? []).map(f => f.attachmentId ?? basename(dirname(f.path ?? '')));
+      // A replacement consumes its own payload slot. It cannot claim an
+      // original that is still attached, or another replacement's slot.
+      if (draft.originalFiles) {
+        if (draft.originalFiles.length !== original.length) throw unavailable('review');
+        const replacements = new Set<number>();
+        for (const [index, entry] of draft.originalFiles.entries()) {
+          const slot = entry.replacementIndex;
+          const file = previous.attachments![index];
+          if (entry.attachmentId !== original[index] || entry.name !== file.name || entry.unverified !== !file.digest)
+            throw unavailable('review');
+          if (slot === undefined) continue;
+          if (
+            !Number.isSafeInteger(slot) ||
+            !attachments[slot] ||
+            attachments[slot].source ||
+            replacements.has(slot) ||
+            !draft.removedAttachmentIds?.includes(entry.attachmentId)
+          )
+            throw unavailable('review');
+          replacements.add(slot);
+        }
+      }
       if (
         new Set(handled).size !== handled.length ||
         handled.length !== original.length ||
         original.some(x => !handled.includes(x))
       )
         throw unavailable('review');
-    } else if (draft.origin || attachments.some(f => f.source)) throw unavailable('review');
+    } else if (draft.origin || draft.originalFiles || attachments.some(f => f.source)) throw unavailable('review');
     const seen = new Set<string>();
     const unique = references.filter(ref => {
       if (seen.has(ref.nodeId)) return false;
@@ -265,6 +289,7 @@ export class AgentSubmissions {
       route,
       revision: draft.revision,
       origin: draft.origin,
+      originalFiles: draft.originalFiles,
       removed: draft.removed,
       removedAttachmentIds: draft.removedAttachmentIds,
     };

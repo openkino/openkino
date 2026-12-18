@@ -1,10 +1,45 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import type { AgentDraft, HistoryOrigin, ReviewTicket } from '../../../../packages/shared/ipc/agent-submission';
+import type {
+  AgentDraft,
+  HistoryOrigin,
+  ReviewTicket,
+  OriginalFile,
+} from '../../../../packages/shared/ipc/agent-submission';
 import type { AgentUserReference } from '../../../../packages/shared/ipc/agent-chat-contract';
 import { useDesktopLanguage } from '../shared-ui/desktop-language';
 
+import { FileSummary, type FileIdentity } from './AgentAttachments';
+import type { PromptDocument } from '../../../../packages/shared/media/prompt-document';
+
+export function referenceLabel(doc: PromptDocument | undefined, id: string, title: string | undefined, zh: boolean) {
+  const saved = doc?.parts.find(p => p.type === 'reference' && p.sourceNodeId === id);
+  const name = saved?.type === 'reference' ? saved.label : undefined;
+  const current =
+    name && title && name !== title ? name + ' → ' + title : title || name || (zh ? '历史引用' : 'Previous reference');
+  return current + ' · ' + id.slice(-6);
+}
+
+export function fileIdentity(
+  originals: OriginalFile[] | undefined,
+  id: string | undefined,
+  index: number,
+  replaced = false,
+): FileIdentity {
+  if (!originals) return { ordinal: index + 1 };
+  const source = originals.findIndex(f => f.attachmentId === id);
+  if (source === -1) return { ordinal: originals.length + index + 1, disposition: 'added' };
+  return {
+    sourceId: id,
+    ordinal: source + 1,
+    originalName: originals[source].name,
+    disposition: replaced ? 'replaced' : 'kept',
+  };
+}
+
 export type Recovery = {
+  originals: OriginalFile[];
+  denied: string[];
   origin: HistoryOrigin;
   separate: AgentUserReference[];
   missing: string[];
@@ -72,23 +107,53 @@ export function HistoryReview({
       </p>
       <p className='agent-review-text'>{draft.text}</p>
       {draft.references?.map(ref => (
-        <div key={ref.nodeId}>
-          {zh ? '节点' : 'Node'} · {nodes.find(n => n.id === ref.nodeId)?.title} · {ref.nodeId}
+        <div key={ref.nodeId} data-review-ref>
+          {zh ? '节点' : 'Node'} ·{' '}
+          {referenceLabel(draft.draft, ref.nodeId, nodes.find(n => n.id === ref.nodeId)?.title, zh)}
         </div>
       ))}
-      {draft.attachments?.map((file, i) => (
-        <div key={i}>
-          {i + 1}. {file.name}{' '}
-          {file.mimeType.startsWith('image/') && (
-            <img src={'data:' + file.mimeType + ';base64,' + file.data} alt={file.name} />
-          )}
-        </div>
-      ))}
-      {!!draft.removed?.length && (
-        <p>
-          {zh ? '已移除' : 'Removed'} · {draft.removed.join(', ')}
-        </p>
+      {draft.attachments?.map((file, i) => {
+        const replacement = draft.originalFiles?.find(f => f.replacementIndex === i);
+        const identity = fileIdentity(
+          draft.originalFiles,
+          file.source?.attachmentId ?? replacement?.attachmentId,
+          i,
+          !!replacement,
+        );
+        const verify = file.source && draft.originalFiles?.[identity.ordinal - 1]?.unverified;
+        return (
+          <div
+            className='agent-review-file'
+            data-review-file
+            data-source-id={identity.sourceId}
+            key={identity.sourceId ?? i}
+          >
+            {file.mimeType.startsWith('image/') && (
+              <img src={'data:' + file.mimeType + ';base64,' + file.data} alt={file.name} />
+            )}
+            <FileSummary identity={identity} name={file.name} status={verify ? 'unverified' : undefined} />
+          </div>
+        );
+      })}
+      {draft.originalFiles?.map(
+        (file, index) =>
+          file.replacementIndex === undefined &&
+          draft.removedAttachmentIds?.includes(file.attachmentId) && (
+            <div
+              data-review-ref
+              data-source-id={file.attachmentId}
+              key={file.attachmentId}
+              className='agent-review-file'
+            >
+              <FileSummary identity={{ ordinal: index + 1, disposition: 'removed' }} name={file.name} />
+            </div>
+          ),
       )}
+      {draft.removed?.map((label, i) => (
+        <div key={i} data-review-ref>
+          {zh ? '已移除引用' : 'Removed reference'} · {label}
+        </div>
+      ))}
       <footer>
         <button type='button' data-testid='agent-back' onClick={cancel}>
           {zh ? '继续编辑' : 'Keep editing'}
@@ -105,8 +170,7 @@ export function HistoryReview({
 export function draftError(error: unknown, zh: boolean) {
   const message = error instanceof Error ? error.message : String(error);
   const detail = /Unavailable or changed: ([^/\\\n]{1,100})\. Edit/.exec(message)?.[1];
-  const target =
-    detail && !['chat', 'review', 'request', 'draft', 'route', 'references'].includes(detail) ? ' · ' + detail : '';
+  const target = detail && /^#\d+ /.test(detail) ? ' · ' + detail : '';
   return zh
     ? '内容或读取权限已变化，请检查引用和附件后重新确认' + target
     : 'Content or access changed. Check references and attachments, then review again' + target;

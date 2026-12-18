@@ -4,6 +4,12 @@ import type { AgentMessageAttachment } from '../../../../packages/shared/ipc/age
 import type { AttachmentKey, AttachmentStatus } from '../../../../packages/shared/ipc/agent-submission';
 import { useDesktopLanguage } from '../shared-ui/desktop-language';
 
+export type FileIdentity = {
+  ordinal: number;
+  sourceId?: string;
+  originalName?: string;
+  disposition?: 'kept' | 'replaced' | 'added' | 'removed';
+};
 type Card = { name: string; id: string; url?: string; status?: AttachmentStatus; digest?: string };
 type Address = AttachmentKey & { projectId: string; chatId: string };
 type Preview = { data?: string; mimeType?: string; status: AttachmentStatus };
@@ -33,6 +39,40 @@ export function inputStatus(mime: string, data: string): AttachmentStatus {
   return data.startsWith(prefix) ? 'ready' : 'mismatch';
 }
 
+export function fileLabel(identity: FileIdentity, zh: boolean) {
+  const labels = {
+    kept: zh ? '保留' : 'Kept',
+    replaced: zh ? '已替换' : 'Replaced',
+    removed: zh ? '已移除' : 'Removed',
+    added: zh ? '新增' : 'Added',
+  };
+  const ordinal = (zh ? '附件 ' : 'File ') + identity.ordinal;
+  return identity.disposition ? ordinal + ' · ' + labels[identity.disposition] : ordinal;
+}
+
+export function FileSummary({
+  identity,
+  name,
+  status,
+}: {
+  identity: FileIdentity;
+  name: string;
+  status?: AttachmentStatus;
+}) {
+  const zh = useDesktopLanguage()?.locale === 'zh-CN';
+  const changed = identity.originalName && identity.originalName !== name;
+  return (
+    <span className='agent-file-summary' data-testid={usable(status) ? undefined : 'agent-issue'}>
+      <strong>{fileLabel(identity, zh)}</strong>
+      <span className='agent-file-name'>
+        {changed && <>{identity.originalName} → </>}
+        {name}
+      </span>
+      {status && status !== 'ready' && <span className='agent-file-status'>{attachmentText(status, zh)}</span>}
+    </span>
+  );
+}
+
 function objectUrl(view: Preview) {
   return URL.createObjectURL(
     new Blob([Uint8Array.from(atob(view.data!), c => c.charCodeAt(0))], { type: view.mimeType }),
@@ -48,7 +88,17 @@ const load = (address: Address, thumbnail: boolean) =>
 // complete scope and content identity. Offscreen cards retain neither bytes nor URLs.
 const tileBytes = 120 * 120 * 4;
 let allocated = 0;
-export function AttachmentCard({ card, address, children }: { card: Card; address?: Address; children?: ReactNode }) {
+export function AttachmentCard({
+  card,
+  identity,
+  address,
+  children,
+}: {
+  card: Card;
+  identity: FileIdentity;
+  address?: Address;
+  children?: ReactNode;
+}) {
   const zh = useDesktopLanguage()?.locale === 'zh-CN';
   const el = useRef<HTMLSpanElement>(null),
     button = useRef<HTMLButtonElement>(null),
@@ -59,7 +109,12 @@ export function AttachmentCard({ card, address, children }: { card: Card; addres
   const key = JSON.stringify([address, card.digest]);
   const status = loaded?.status ?? card.status;
   const url = address ? loaded?.url : card.url;
-  const label = card.name + (status && status !== 'ready' ? ' · ' + attachmentText(status, zh) : '');
+  const summary = <FileSummary identity={identity} name={card.name} status={status} />;
+  const label =
+    fileLabel(identity, zh) +
+    ' · ' +
+    card.name +
+    (status && status !== 'ready' ? ' · ' + attachmentText(status, zh) : '');
   useEffect(() => {
     if (!address || card.status === 'file') return;
     const node = el.current!,
@@ -133,6 +188,7 @@ export function AttachmentCard({ card, address, children }: { card: Card; addres
       ref={el}
       data-testid={address ? 'agent-message-attachment' : 'agent-attachment'}
       data-attachment-id={card.id}
+      data-source-id={identity.sourceId}
       data-digest={card.digest}
       data-status={status}
       className='openkino-agent-attachment'
@@ -148,10 +204,10 @@ export function AttachmentCard({ card, address, children }: { card: Card; addres
           aria-label={(zh ? '预览 ' : 'Preview ') + label}
         >
           {url && <img src={url} alt='' />}
-          <span>{label}</span>
+          {summary}
         </button>
       ) : (
-        <span data-testid={usable(status) ? undefined : 'agent-issue'}>{label}</span>
+        summary
       )}
       {children}
       {full &&
@@ -204,6 +260,7 @@ export function HistoryAttachments({
           <AttachmentCard
             key={JSON.stringify([address, digest, index])}
             address={address}
+            identity={{ ordinal: index + 1, sourceId: address.attachmentId }}
             card={{
               id: address.attachmentId,
               name,

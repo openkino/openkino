@@ -12,6 +12,7 @@ export interface HistoryOrigin {
   scope: string;
 }
 export interface RestoredFile extends AgentAttachment {
+  unverified: boolean;
   attachmentId: string;
   status: AttachmentStatus;
 }
@@ -20,9 +21,17 @@ export interface RestoredDraft {
   draft: PromptDocument;
   separate: AgentUserReference[];
   missing: string[];
+  denied: string[];
   files: RestoredFile[];
 }
 export type DraftRoute = 'send' | 'queue' | 'steer';
+/** Original order is immutable. A replacement points into the current reviewed payload. */
+export interface OriginalFile {
+  attachmentId: string;
+  name: string;
+  unverified: boolean;
+  replacementIndex?: number;
+}
 export interface AgentDraft {
   id: string;
   text: string;
@@ -33,6 +42,7 @@ export interface AgentDraft {
   origin?: HistoryOrigin;
   removed?: string[];
   removedAttachmentIds?: string[];
+  originalFiles?: OriginalFile[];
 }
 export interface SubmissionHandle {
   id: string;

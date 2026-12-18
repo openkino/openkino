@@ -41,6 +41,7 @@ export class ChatMaterial {
     private chats: ChatStore,
     readonly account: () => string,
     private accountId: () => string,
+    private canRead?: (projectId: string, nodeId: string) => boolean,
   ) {}
 
   scope(pid: string, cid: string) {
@@ -60,6 +61,9 @@ export class ChatMaterial {
     const { owner, attachments, ...rest } = message;
     if (owner && owner !== this.owner())
       return { role: 'user', id: message.id, parts: [], createdAt: message.createdAt };
+    if (this.canRead && rest.references) {
+      rest.references = rest.references.map(ref => (this.canRead!(pid, ref.nodeId) ? ref : { ...ref, denied: true }));
+    }
     if (!attachments?.length) return rest;
     return {
       ...rest,

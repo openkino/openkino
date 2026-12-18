@@ -1,10 +1,11 @@
 import { agentChatTitle } from './AgentChatSwitcher';
-import { HistoryReview, draftError, type Recovery, type Review } from './HistoryReview';
+import { HistoryReview, draftError, referenceLabel, fileIdentity, type Recovery, type Review } from './HistoryReview';
 import type {
   AgentDraft,
   ReviewTicket,
   RestoredDraft,
   SubmissionRequest,
+  SubmissionResult,
   SubmissionHandle,
 } from '../../../../packages/shared/ipc/agent-submission';
 import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
@@ -115,7 +116,12 @@ function documentReferences(document: PromptDocument): AgentUserReference[] {
 }
 
 /** Attachment with what the composer needs to show it before sending. */
-export type ComposerAttachment = AgentAttachment & { id: string; url: string; status: AttachmentStatus };
+export type ComposerAttachment = AgentAttachment & {
+  replaces?: string;
+  id: string;
+  url: string;
+  status: AttachmentStatus;
+};
 
 const composerAttachment = (attachment: AgentAttachment): ComposerAttachment => ({
   ...attachment,
@@ -196,7 +202,19 @@ export function AgentComposer({
   const showStop = state.running && !canSend && !recovery;
   const editor = useRef<PromptEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const references = useMemo(() => mentionReferences(project, selection), [project, selection]);
+  const accessible = useMemo(
+    () =>
+      recovery?.denied.length
+        ? { ...project, nodes: project.nodes.filter(n => !recovery.denied.includes(n.id)) }
+        : project,
+    [project, recovery?.denied],
+  );
+  const references = useMemo(() => mentionReferences(accessible, selection), [accessible, selection]);
+  const available = attachments.filter(f => usable(f.status)).length;
+  const unresolved = attachments.length - available + missing.length;
+  const unverified = attachments.filter(f => f.status === 'unverified').length;
+  const labelFor = (id: string) => referenceLabel(document, id, accessible.nodes.find(n => n.id === id)?.title, zh);
+
   const entries = useMemo(
     () =>
       creativeSkillRegistry.skills.map(skill => {
@@ -229,7 +247,7 @@ export function AgentComposer({
       projectId: project.id,
       chatId: state.sessionId,
       ...payload,
-    } as SubmissionRequest);
+    } as SubmissionRequest) as Promise<SubmissionResult>;
   const discard = (ticket?: ReviewTicket) => {
     if (ticket) void submission({ intent: 'discard', handle: ticket.handle }).catch(() => undefined);
   };
@@ -278,7 +296,15 @@ export function AgentComposer({
       )
         return;
       const { origin, draft, files, missing, separate } = result;
-      setRecovery({ origin, missing, separate, removed: [], removedAttachmentIds: [] });
+      setRecovery({
+        origin,
+        missing,
+        separate,
+        removed: [],
+        removedAttachmentIds: [],
+        denied: result.denied,
+        originals: files.map(({ attachmentId, name, unverified }) => ({ attachmentId, name, unverified })),
+      });
       setDocument(draft);
       setIssue('');
       setAttachments(files.map(f => ({ ...composerAttachment(f), id: f.attachmentId, status: f.status })));
@@ -406,8 +432,25 @@ export function AgentComposer({
   const failReview = (error: unknown) => {
     setIssue(draftError(error, zh));
     const item = /#(\d+) /.exec(String(error));
-    if (item)
-      setAttachments(files => files.map((f, i) => (i + 1 === Number(item[1]) ? { ...f, status: 'changed' } : f)));
+    if (item) {
+      // The error refers to a slot in the submitted snapshot. Re-read that
+      // source under its original scope and never update a replacement by index.
+      const file = attachments[Number(item[1]) - 1];
+      if (file) {
+        const mark = (status: AttachmentStatus) =>
+          setAttachments(files => files.map(f => (f.id === file.id ? { ...f, status } : f)));
+        mark('changed');
+        if (file.source)
+          void submission({ intent: 'preview', ...file.source, thumbnail: true })
+            .then(value => {
+              if (alive.current && value && typeof value === 'object' && 'status' in value && !usable(value.status))
+                mark(value.status);
+            })
+            .catch(() => {
+              if (alive.current) mark('denied');
+            });
+      }
+    }
     const failed = refs.filter(r => String(error).includes(': ' + r.nodeId + '.'));
     if (failed.length) setRecovery(r => r && { ...r, missing: [...r.missing, ...failed.map(x => x.nodeId)] });
   };
@@ -422,6 +465,10 @@ export function AgentComposer({
       origin: recovery.origin,
       removed: recovery.removed,
       removedAttachmentIds: recovery.removedAttachmentIds,
+      originalFiles: recovery.originals.map(file => {
+        const replacementIndex = attachments.findIndex(a => a.replaces === file.attachmentId);
+        return replacementIndex < 0 ? file : { ...file, replacementIndex };
+      }),
       text: message,
       draft: document,
       references: refs,
@@ -499,20 +546,19 @@ export function AgentComposer({
     send(text + context, document, documentReferences(document), attachments);
   };
 
-  const recordRemoval = (file: ComposerAttachment, index: number) => {
+  const recordRemoval = (file: ComposerAttachment) => {
     const id = file.source?.attachmentId;
     setIssue('');
     setRecovery(
       r =>
         r && {
           ...r,
-          removed: [...r.removed, index + 1 + '. ' + file.name],
           removedAttachmentIds: id ? [...new Set([...r.removedAttachmentIds, id])] : r.removedAttachmentIds,
         },
     );
   };
   const changeReference = (old: string, next?: string) => {
-    const node = project.nodes.find(n => n.id === next);
+    const node = accessible.nodes.find(n => n.id === next);
     setDocument(doc =>
       node && recovery?.separate.some(q => q.nodeId === old)
         ? appendDocument(doc, handoffDocument({ text: '', references: [{ nodeId: node.id }] }, project))
@@ -532,7 +578,7 @@ export function AgentComposer({
         r && {
           ...r,
           missing: r.missing.filter(id => id !== old),
-          removed: [...r.removed, old],
+          removed: [...r.removed, labelFor(old)],
           separate: r.separate.filter(q => q.nodeId !== old),
         },
     );
@@ -579,6 +625,9 @@ export function AgentComposer({
     if (item.origin)
       setRecovery({
         origin: item.origin,
+        originals:
+          item.originalFiles?.map(({ attachmentId, name, unverified }) => ({ attachmentId, name, unverified })) ?? [],
+        denied: [],
         missing: [],
         separate: (item.references ?? []).filter(
           r => !documentReferences(item.draft!).some(t => t.nodeId === r.nodeId),
@@ -587,7 +636,20 @@ export function AgentComposer({
         removedAttachmentIds: item.removedAttachmentIds ?? [],
       });
     setDocument(current => appendDocument(current, item.draft as PromptDocument));
-    setAttachments(current => [...current, ...(item.attachments ?? []).map(composerAttachment)]);
+    setAttachments(current => [
+      ...current,
+      ...(item.attachments ?? []).map((file, index) => {
+        const added = composerAttachment(file);
+        const original = item.originalFiles?.find(f => f.attachmentId === file.source?.attachmentId);
+        const replaces = item.originalFiles?.find(f => f.replacementIndex === index)?.attachmentId;
+        return {
+          ...added,
+          replaces,
+          id: original?.attachmentId ?? added.id,
+          status: original?.unverified ? ('unverified' as const) : added.status,
+        };
+      }),
+    ]);
     editor.current!.focus();
   };
 
@@ -613,7 +675,7 @@ export function AgentComposer({
           className='openkino-agent-composer-input'
           placeholder={copy.agentPlaceholder}
           value={document}
-          project={project}
+          project={accessible}
           references={references}
           menu={
             slashItems.length
@@ -662,7 +724,7 @@ export function AgentComposer({
               ' · ' +
               state.sessionId.slice(-8)
             }
-            nodes={project.nodes}
+            nodes={accessible.nodes}
             review={review}
             cancel={cancelReview}
             confirm={() => void confirm()}
@@ -676,16 +738,42 @@ export function AgentComposer({
         {recovery && (
           <section className='agent-restored' aria-live='polite'>
             <div>
-              {zh ? '已恢复，发送前请核对' : 'Recovered · review before sending'} · {refs.length}{' '}
-              {zh ? '个引用' : 'references'} · {attachments.filter(f => usable(f.status)).length}{' '}
-              {zh ? '个可用附件' : 'available files'}
+              <strong>{zh ? '已恢复，发送前请核对' : 'Recovered · review before sending'}</strong>
+              <div>
+                {zh
+                  ? `${refs.length} 个引用 · ${available} 个可用附件 · ${unresolved} 项待处理`
+                  : `${refs.length} references · ${available} available files · ${unresolved} to resolve`}
+                {unverified > 0 && (zh ? ` · ${unverified} 项待核对` : ` · ${unverified} to verify`)}
+              </div>
             </div>
             {refs.map(({ nodeId }, index) => {
               const invalid = missing.some(q => q.nodeId === nodeId);
               return (
-                <div key={nodeId + index} data-testid={invalid ? 'agent-issue' : undefined}>
-                  {project.nodes.find(n => n.id === nodeId)?.title} · {nodeId}{' '}
-                  {invalid && (zh ? '不可用' : 'Unavailable')}
+                <div
+                  className='agent-reference-repair'
+                  key={nodeId + index}
+                  data-testid={invalid ? 'agent-issue' : undefined}
+                >
+                  <span>
+                    {labelFor(nodeId)}
+                    {invalid && (
+                      <strong className='agent-file-status'>
+                        {' '}
+                        ·{' '}
+                        {recovery.denied.includes(nodeId)
+                          ? zh
+                            ? '无权读取'
+                            : 'No access'
+                          : !project.nodes.some(n => n.id === nodeId)
+                            ? zh
+                              ? '已删除'
+                              : 'Deleted'
+                            : zh
+                              ? '不可用'
+                              : 'Unavailable'}
+                      </strong>
+                    )}
+                  </span>
                   <button type='button' data-testid='repair-reference' onClick={() => setReplace(nodeId)}>
                     {zh ? '重选' : 'Replace'}
                   </button>
@@ -693,14 +781,14 @@ export function AgentComposer({
                     {zh ? '移除' : 'Remove'}
                   </button>
                   {replace === nodeId &&
-                    project.nodes.map(n => (
+                    accessible.nodes.map(n => (
                       <button
                         type='button'
                         key={n.id}
                         data-replacement={n.id}
                         onClick={() => changeReference(nodeId, n.id)}
                       >
-                        {n.title} · {n.id}
+                        {n.title} · {n.id.slice(-6)}
                       </button>
                     ))}
                 </div>
@@ -724,7 +812,16 @@ export function AgentComposer({
         {attachments.length > 0 && (
           <div className='openkino-agent-attachments'>
             {attachments.map((file, index) => (
-              <AttachmentCard key={file.id} card={file}>
+              <AttachmentCard
+                key={file.id}
+                card={file}
+                identity={fileIdentity(
+                  recovery?.originals,
+                  file.source?.attachmentId ?? file.replaces,
+                  index,
+                  !!file.replaces,
+                )}
+              >
                 {recovery && (
                   <label className='agent-replace'>
                     {zh ? '补选' : 'Replace'}
@@ -738,8 +835,14 @@ export function AgentComposer({
                         try {
                           const replacement = await readAttachment(selected);
                           if (!alive.current || revision.current !== before) return;
-                          setAttachments(current => current.map(f => (f.id === file.id ? replacement : f)));
-                          recordRemoval(file, index);
+                          setAttachments(current =>
+                            current.map(f =>
+                              f.id === file.id
+                                ? { ...replacement, replaces: file.source?.attachmentId ?? file.replaces }
+                                : f,
+                            ),
+                          );
+                          recordRemoval(file);
                         } catch (error) {
                           if (alive.current) setIssue(draftError(error, zh));
                         }
@@ -753,7 +856,7 @@ export function AgentComposer({
                   aria-label={copy.remove(file.name)}
                   onClick={() => {
                     setAttachments(current => current.filter(item => item.id !== file.id));
-                    recordRemoval(file, index);
+                    recordRemoval(file);
                   }}
                 >
                   <X aria-hidden='true' />
