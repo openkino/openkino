@@ -38,6 +38,8 @@ jobs:
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install the pinned Electron binary
+        run: node --use-env-proxy node_modules/electron/install.js
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check
@@ -79,6 +81,8 @@ jobs:
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install the pinned Electron binary
+        run: node --use-env-proxy node_modules/electron/install.js
       - run: pnpm prepare:film
       - run: pnpm typecheck
       - run: pnpm lint
@@ -89,8 +93,6 @@ jobs:
         run: node tests/project-isolation/ci.mjs native darwin ${{ matrix.arch }}
       - name: Project isolation services and recovery
         run: node tests/project-isolation/ci.mjs services darwin ${{ matrix.arch }}
-      - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
       - name: Offline Electron project switching and pause
         run: node tests/project-isolation/ci.mjs desktop darwin ${{ matrix.arch }}
       - name: Canvas insertion, keyboard and batch recovery
@@ -159,6 +161,8 @@ jobs:
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install the pinned Electron binary
+        run: node --use-env-proxy node_modules/electron/install.js
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check
@@ -168,8 +172,6 @@ jobs:
         run: node tests/project-isolation/ci.mjs native win32 x64
       - name: Project isolation services and recovery
         run: node tests/project-isolation/ci.mjs services win32 x64
-      - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
       - name: Offline Electron project switching and pause
         run: node tests/project-isolation/ci.mjs desktop win32 x64
       - name: Canvas insertion, keyboard and batch recovery
