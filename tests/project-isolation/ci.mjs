@@ -223,6 +223,7 @@ async function desktop(canvas = false) {
           'late',
           'bottom',
           'narrow',
+          'narrowShort',
           'interrupted',
           'modal',
           'duplicate',

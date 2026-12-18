@@ -17,6 +17,7 @@ const cases = [
   'late',
   'bottom',
   'narrow',
+  'narrowShort',
   'interrupted',
   'modal',
   'duplicate',
@@ -25,7 +26,7 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
   assert(cases.includes(mode));
   const root = await profile();
   try {
-    await run(root, false, async ({ page, call }) => {
+    await run(root, false, async ({ page, call, mainErrors }) => {
       page.setDefaultTimeout(6000);
       const sticky = mode === 'sticky' || mode === 'reduced' || mode === 'keyboard';
       if (mode === 'reduced') {
@@ -53,6 +54,13 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
             title,
           })),
         );
+      const waitForCount = async count => {
+        const deadline = Date.now() + 6000;
+        while ((await read()).length !== count) {
+          assert(Date.now() < deadline, 'Expected ' + count + ' persisted nodes in ' + mode);
+          await page.waitForTimeout(25);
+        }
+      };
       const canvas = page.getByTestId('canvas');
       const get = async () => {
         const { viewport: v, selectedNodeIds } = await view();
@@ -87,6 +95,15 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       };
       await view('set_options', { agentOpen: false });
       assert.equal((await read()).length, 0);
+      const narrow = mode === 'narrow' || mode === 'narrowShort';
+      if (narrow) {
+        // Hosted desktops have different work areas and native window chrome.
+        // Force both the no-pan and minimum-pan geometry on every host.
+        const chrome = await canvas.evaluate(el => innerHeight - el.clientHeight);
+        const height = mode === 'narrowShort' ? 629 : 722;
+        await page.setViewportSize({ width: 1152, height: height + chrome });
+        await page.waitForFunction(h => document.querySelector('[data-testid=canvas]').clientHeight === h, height);
+      }
       const order = mode === 'upperFirst' || mode === 'lowerFirst';
       if (order) {
         const p = [
@@ -100,7 +117,7 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       await page.waitForTimeout(310);
       const original = await get();
       const b = original.b;
-      const cx = mode === 'narrow' ? 140 : Math.round(b.width * 0.46),
+      const cx = narrow ? 140 : Math.round(b.width * 0.46),
         cy = mode === 'bottom' ? b.height - 150 : Math.round(b.height * 0.48);
       const x = cx + b.x,
         y = cy + b.y;
@@ -119,7 +136,7 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         await add('Second', { x: 100, y: 3800 });
       } else if (mode === 'explicit') await add('Second', requested);
       else {
-        if (['double', 'overlay', 'bottom', 'narrow', 'interrupted', 'modal'].includes(mode) || order)
+        if (['double', 'overlay', 'bottom', 'narrow', 'narrowShort', 'interrupted', 'modal'].includes(mode) || order)
           await page.mouse.dblclick(x, y);
         if (mode === 'right') await page.mouse.click(x, y, { button: 'right' });
         const toolbar = sticky || ['toolbar', 'duplicate'].includes(mode);
@@ -144,7 +161,7 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
             },
             { cx, cy },
           );
-        if (mode === 'narrow' || mode === 'modal')
+        if (narrow || mode === 'modal')
           await canvas.evaluate((el, modal) => {
             const panel = document.createElement('div');
             panel.dataset.canvasOverlay = modal ? 'modal' : 'block';
@@ -167,14 +184,16 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
           return { id: mode };
         }
       }
-      await page.waitForFunction(
-        async count => (await window.studio.loadProject()).nodes.length === count,
-        order ? 3 : 2,
-      );
+      await waitForCount(order ? 3 : 2);
       await page.waitForTimeout(560);
       const after = await get();
       const added = after.nodes.at(-1);
-      assert.deepEqual(after.v, before.v);
+      const dy = mode === 'narrowShort' ? -13 : 0;
+      assert.deepEqual(after.v, { ...before.v, y: before.v.y + dy }, mode);
+      if (narrow) {
+        assert.equal(b.height, dy ? 629 : 722);
+        assert(Math.abs(added.y * before.v.zoom + before.v.y - (cy - 100)) <= 1);
+      }
       assert.deepEqual(
         after.nodes.slice(0, -1).map(({ x, y, width, height }) => [x, y, width, height]),
         before.nodes.map(({ x, y, width, height }) => [x, y, width, height]),
@@ -197,15 +216,23 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
             const bar = await page.locator('.viewport-tools').boundingBox();
             assert(bar && left + b.x < bar.x + bar.width && left + w + b.x > bar.x);
             assert(Math.abs(top - Math.min(cy - h / 2, bar.y - b.y - h - 12)) <= 1);
-          } else assert(Math.abs(top - cy + 100) <= 1);
+          } else assert(Math.abs(top - dy - cy + 100) <= 1);
         }
       }
-      if (['bottom', 'narrow'].includes(mode)) {
+      if (mode === 'bottom' || narrow) {
         const editor = await page.locator('.node-composer').boundingBox();
         assert(editor);
         const [left, top, w, h] = added.dom;
+        if (mode === 'narrowShort') {
+          const bar = await page.locator('.viewport-tools').boundingBox();
+          assert(bar);
+          // Neither side can fit. Below needs 13px of pan, above needs more.
+          assert.equal(editor.height, 160);
+          assert.equal(editor.y - (b.y + top + h), 12);
+          assert.equal(bar.y - (editor.y + editor.height), 12);
+        }
         assert(editor.x >= b.x && editor.y >= b.y && editor.y + editor.height <= b.y + b.height);
-        assert(editor.x + editor.width <= b.x + (mode === 'narrow' ? 440 : b.width));
+        assert(editor.x + editor.width <= b.x + (narrow ? 440 : b.width));
         assert(
           editor.x + editor.width <= left + b.x ||
             editor.x >= left + w + b.x ||
@@ -216,8 +243,11 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       if (process.env.OPENKINO_CANVAS_SCREENSHOTS === '1') {
         await page.getByTestId('canvas').screenshot({ path: 'tmp/canvas-screens/' + mode + '.png' });
       }
+      const emptyPrompt =
+        "Error occurred in handler for 'studio:quoteGeneration': GenerationNotSubmittedError: 请填写提示词";
       if (mode === 'late') {
         assert.equal(added.visible, false);
+        assert.deepEqual(mainErrors, []);
         await page.getByRole('button', { name: 'View batch', exact: true }).click();
         // The click starts a draft flush and a native project read. Wait for
         // the renderer to commit the locate before querying the MCP snapshot.
@@ -227,6 +257,13 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         assert.equal(await selectedCard.getAttribute('data-node-id'), (await read()).at(-1).id);
         const located = await get();
         assert(located.nodes.at(-1).visible && located.nodes.at(-1).selected);
+        // An empty image composer validates its quote on a 350 ms debounce.
+        // Keep it open until that one rejection, even on fast hosts.
+        await page.locator('.node-composer').waitFor();
+        const deadline = Date.now() + 5000;
+        while (!mainErrors.length && Date.now() < deadline) await page.waitForTimeout(25);
+        assert.deepEqual(mainErrors, [emptyPrompt]);
+        assert.deepEqual(await page.evaluate(async () => (await window.studio.loadProject()).tasks), []);
         await page.locator('[aria-label^="Jump back"]').click();
         await selectedCard.waitFor({ state: 'detached' });
         const returned = await get();
@@ -236,7 +273,7 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       if (mode === 'duplicate') {
         await canvas.focus();
         await page.keyboard.press('ControlOrMeta+d');
-        await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 3);
+        await waitForCount(3);
         const result = await get();
         const sibling = result.nodes[2];
         assert.deepEqual(result.v, after.v);
@@ -249,9 +286,9 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         assert.equal((await read()).length, 2);
         await canvas.focus();
         await page.keyboard.press('ControlOrMeta+z');
-        await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 1);
+        await waitForCount(1);
         await page.keyboard.press('ControlOrMeta+Shift+z');
-        await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 2);
+        await waitForCount(2);
         assert.deepEqual(
           (await read()).map(n => [n.x, n.y]),
           after.nodes.map(n => [n.x, n.y]),
@@ -261,12 +298,12 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       await page.waitForTimeout(350);
       const fit = await get();
       assert(fit.nodes.every(n => n.visible));
-      const emptyPrompt =
-        "Error occurred in handler for 'studio:quoteGeneration': GenerationNotSubmittedError: 请填写提示词";
       return {
         id: mode,
         dispatchConflicts:
-          order || ['right', 'double', 'toolbar', 'overlay', 'bottom', 'narrow'].includes(mode) ? [emptyPrompt] : [],
+          order || ['right', 'double', 'toolbar', 'overlay', 'bottom', 'narrow', 'narrowShort', 'late'].includes(mode)
+            ? [emptyPrompt]
+            : [],
       };
     });
   } finally {

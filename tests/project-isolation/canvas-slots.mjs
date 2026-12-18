@@ -169,11 +169,11 @@ for (const failed of [[2], [1], [3], [1, 2, 3]]) {
         .filter({ hasText: /^Image/ })
         .first()
         .click({ timeout: 4500 });
-      await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 4);
+      await page.locator('.node-composer').waitFor({ timeout: 5000 });
       const q = await page.evaluate(() => window.studio.loadProject());
+      assert.equal(q.nodes.length, 4);
       assert.deepEqual([q.nodes[3].x, q.nodes[3].y], [p.nodes[target].x, p.nodes[target].y]);
       assert.deepEqual(q.tasks, p.tasks);
-      await page.locator('.node-composer').waitFor({ timeout: 5000 });
       // The blank generation card validates its price asynchronously.
       const until = Date.now() + 5000;
       while (!mainErrors.length && Date.now() < until) await page.waitForTimeout(40);
