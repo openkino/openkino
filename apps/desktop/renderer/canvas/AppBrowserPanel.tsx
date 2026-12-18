@@ -201,7 +201,7 @@ export function AppBrowserHeaderTabs({
     if (toIndex !== fromIndex) void studio().appBrowser?.({ action: 'reorder', tabId: sourceId, toIndex });
   };
   return (
-    <div className='app-browser-tabs' role='tablist' aria-label={copy.ariaBrowser}>
+    <div className='app-browser-tabs' data-canvas-overlay='block' role='tablist' aria-label={copy.ariaBrowser}>
       <div className='app-browser-tab-list'>
         {state.tabs.length > 0 ? (
           state.tabs.map(item => (

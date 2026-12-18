@@ -100,10 +100,25 @@ export function useCanvasInsertion(
             editing && primary.kind !== 'html'
               ? panel?.offsetWidth || (primary.kind === 'image' ? 680 : 512)
               : undefined;
+          // The empty-card controls travel with the card. Measure their rise
+          // above the title before fitting an editor on that same side.
+          let header = Math.max(LAYOUT.title * initial.zoom, editorWidth ? 52 : 0);
+          if (editorWidth) {
+            const controls = canvas.querySelectorAll<HTMLElement>(
+              '.selection-ui > :is(.empty-node-upload, .node-pin-only)',
+            );
+            const frame = canvas.getBoundingClientRect();
+            const top = worldToScreen(primary, initial).y;
+            for (const control of controls) {
+              const rect = control.getBoundingClientRect();
+              if (rect.height && frame.height) {
+                header = Math.max(header, top - ((rect.top - frame.top) * canvas.clientHeight) / frame.height);
+              }
+            }
+          }
           const fit = (box: ReturnType<typeof selectionBounds>) => {
             if (!box) return;
             const start = worldToScreen(box, initial);
-            const header = Math.max(LAYOUT.title * initial.zoom, editorWidth ? 52 : 0);
             return insertionLayout(
               {
                 x: start.x,

@@ -299,6 +299,41 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         const map = await page.locator('svg.minimap').boundingBox();
         const panel = await page.locator('.node-composer').boundingBox();
         assert(map && panel);
+        // The header floats over the canvas. A visible line of text alone
+        // doesn't guarantee the reference row is clear of its controls.
+        const controls = page.locator(
+          '.workspace :is(.project-chip, .app-browser-tabs, .top-actions-capsule, .empty-node-upload, .node-pin-only):visible',
+        );
+        const boxes = await controls.evaluateAll(items =>
+          items.map(el => ({
+            name: el.classList[0],
+            rect: el.getBoundingClientRect().toJSON(),
+          })),
+        );
+        assert(boxes.some(b => b.name === 'project-chip'));
+        for (const { name, rect } of boxes) {
+          assert(
+            rect.right <= panel.x ||
+              rect.bottom <= panel.y ||
+              rect.x >= panel.x + panel.width ||
+              rect.y >= panel.y + panel.height,
+            name + ' overlaps the compact composer',
+          );
+        }
+        const expand = page.locator('.node-composer .composer-enlarge');
+        assert(
+          await expand.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const parent = el.closest('.node-composer').getBoundingClientRect();
+            return (
+              box.left >= parent.left &&
+              box.right <= parent.right &&
+              el.getAttribute('aria-label') &&
+              el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+            );
+          }),
+          'full-screen prompt control must remain named and clickable without scrolling',
+        );
         assert(
           map.x + map.width <= panel.x ||
             panel.x + panel.width <= map.x ||
@@ -313,6 +348,16 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         await page.keyboard.insertText(text);
         assert.equal(await prompt.innerText(), text);
         assert(await lineFits(), 'the character counter must leave the input usable');
+        const submit = page.locator('.node-composer .generate-button');
+        await submit.scrollIntoViewIfNeeded();
+        assert(
+          await submit.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+          }),
+          'the submit button must be reachable by scrolling inside the compact editor',
+        );
+
         assert.deepEqual((await get()).v, after.v);
         assert.deepEqual(await page.evaluate(async () => (await window.studio.loadProject()).tasks), []);
         // After changing sides, the minimap must use the same origin for painting

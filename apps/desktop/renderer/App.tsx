@@ -2375,7 +2375,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           {!browserActive && !openEdit && !canvasPicking.active && !historyExpanded && (
             <div key={project.id} className='generation-navigator-host' ref={setGenerationNavigatorHost} />
           )}
-          <div className='top-actions-capsule'>
+          <div className='top-actions-capsule' data-canvas-overlay='block'>
             <CloudTopActions
               project={project}
               panelOpen={Boolean(cloudOpen)}

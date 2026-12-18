@@ -2023,16 +2023,16 @@ p {
   font-size: 12px;
   background: var(--ok-n850);
 }
-/* Video reference strip ends with a small expansion glyph. Keep the
- * desktop long-prompt editor and its accessible name without a text pill. */
-.node-composer[data-kind='video'] .composer-enlarge {
+/* Leave the full-screen action reachable beside the reference controls
+ * on compact cards. The button keeps its accessible name and tooltip. */
+.node-composer:is([data-kind='video'], [data-height-constrained='true']) .composer-enlarge {
   width: 22px;
   height: 22px;
   padding: 0;
   gap: 0;
   background: transparent;
 }
-.node-composer[data-kind='video'] .composer-enlarge span {
+.node-composer:is([data-kind='video'], [data-height-constrained='true']) .composer-enlarge span {
   display: none;
 }
 .node-composer[data-kind][data-large-editor='true'] .composer-content > .prompt-editor {
