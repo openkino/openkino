@@ -111,12 +111,13 @@ for (const name of process.argv.slice(3)) {
         transform(code, id) {
           // The real selection includes virtualized, offscreen cards. Observe
           // committed props after layout without changing any state or inputs.
-          if (id.endsWith('/renderer/canvas/Canvas.tsx'))
+          const source = id.replaceAll('\\', '/');
+          if (source.endsWith('/renderer/canvas/Canvas.tsx'))
             return code.replace(
               'const latestSelection = useRef(selection);',
               'useLayoutEffect(() => { window.mock?.observeCanvas?.(project.id, selection, viewport); }); $&',
             );
-          if (id.endsWith('/renderer/main.tsx'))
+          if (source.endsWith('/renderer/main.tsx'))
             return (
               "import '../../../fixture.js';\n" +
               code.replace(

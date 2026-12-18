@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { join } from 'node:path';
+export const localTextPath = /[\\/]generation[\\/]local-text\.ts$/;
 
 // Keep the service, job ledger, preflight and prompt compiler. Replace only
 // executable discovery and the process adapter. Fail closed if it moves.
@@ -18,7 +19,7 @@ export async function bundleTextService(root, outfile, dev) {
       {
         name: 'offline-text',
         setup(b) {
-          b.onLoad({ filter: /\/generation\/local-text\.ts$/ }, () => {
+          b.onLoad({ filter: localTextPath }, () => {
             replacements++;
             return {
               contents: `
