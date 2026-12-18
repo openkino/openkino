@@ -619,21 +619,21 @@ const hasWidget = (message: AgentMessage) =>
 const Transcript = memo(function Transcript({
   chatId,
   messages,
-  running,
+  activeTurn,
   actions,
   project,
   onLocate,
 }: {
   chatId: string;
   messages: readonly AgentMessage[];
-  running: boolean;
+  activeTurn?: AgentChatState['activeTurn'];
   actions: AgentChatActions;
   project: Project;
   onLocate: (nodeId: string) => void;
 }) {
   const locale = useDesktopLanguage()?.locale ?? 'en';
   const formatDate = useMemo(() => dateFormat(locale), [locale]);
-  const lastUser = messages.map(message => message.role).lastIndexOf('user');
+
   const turnEnd = (from: number) => {
     const next = messages.findIndex((message, i) => i > from && message.role === 'user');
     return next < 0 ? messages.length : next;
@@ -654,12 +654,12 @@ const Transcript = memo(function Transcript({
         />
       </Fragment>
     ) : (
-      // Approval cards arrive as separate messages, so the whole turn after the user message is live.
+      // A historical reply stays in its last user-selected state while a new request starts.
       visibleParts(message).length > 0 && (
         <AssistantMessage
           key={message.id}
           message={message}
-          running={running && index > lastUser}
+          running={!!activeTurn && message.turnId === activeTurn.turnId}
           actions={actions}
           projectId={project.id}
           waitedMs={turnWaitedMs(message, messages.slice(index + 1, turnEnd(index)))}
@@ -740,7 +740,10 @@ export function AgentMessageList({
   const locateRef = useRef(onLocate);
   locateRef.current = onLocate;
   const locate = useCallback((nodeId: string) => locateRef.current?.(nodeId), []);
-  const working = state.running ? workingLine(state.messages, copy) : undefined;
+  const working =
+    state.running && !state.starting
+      ? workingLine(state.activeTurn ? state.messages.filter(m => m.turnId === state.activeTurn?.turnId) : [], copy)
+      : undefined;
   const messages = useMemo(() => withoutEchoedError(state.messages, state.error), [state.messages, state.error]);
 
   return (
@@ -770,12 +773,22 @@ export function AgentMessageList({
           <Transcript
             chatId={state.sessionId}
             messages={messages}
-            running={state.running}
+            activeTurn={state.running ? state.activeTurn : undefined}
             actions={actions}
             project={project}
             onLocate={locate}
           />
         </AgentFindQueryContext.Provider>
+        {state.running && state.starting && (
+          <div
+            className='openkino-agent-working'
+            role='status'
+            data-testid='agent-starting'
+            data-request-id={state.starting}
+          >
+            {copy.agentStarting}
+          </div>
+        )}
         {working && (
           <AgentWorkingLine
             {...working}

@@ -398,7 +398,14 @@ export const UserMessage = memo(function UserMessage({
     return true;
   });
   return (
-    <div className='openkino-agent-msg-user' data-testid='agent-message' data-role='user'>
+    <div
+      className='openkino-agent-msg-user'
+      data-testid='agent-message'
+      data-message-id={message.id}
+      data-turn-id={message.turnId}
+      data-request-id={message.clientRequestId}
+      data-role='user'
+    >
       <time className='openkino-agent-user-meta' dateTime={new Date(message.createdAt).toISOString()}>
         {timeFormat[locale].format(message.createdAt)}
       </time>
@@ -659,7 +666,14 @@ export const AssistantMessage = memo(function AssistantMessage({
       );
   return (
     <ProjectIdContext.Provider value={projectId}>
-      <div className='openkino-agent-msg-assistant' data-testid='agent-message' data-role='assistant'>
+      <div
+        className='openkino-agent-msg-assistant'
+        data-testid='agent-message'
+        data-message-id={message.id}
+        data-turn-id={message.turnId}
+        data-request-id={message.clientRequestId}
+        data-role='assistant'
+      >
         {folds ? (
           <>
             <WorkedFor

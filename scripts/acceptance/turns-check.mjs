@@ -121,7 +121,9 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
     );
   if (s === 'QUEUE')
     check(
-      own.some(r => r.queue.some(q => q.includes('fresh two')) && r.starting === reqs[0]) && new Set(reqs).size === 2,
+      own.some(
+        r => r.queue.some(q => q.includes('fresh two')) && r.queuedRequests[0] === reqs[1] && r.starting === reqs[0],
+      ) && new Set(reqs).size === 2,
       'queue ownership',
     );
   if (s === 'APP')

@@ -104,6 +104,7 @@ export class AgentIpcHub {
     const stream = this.streams.get(chatId) ?? { seq: 0, events: [] };
     const sequenced = {
       ...event,
+      ...(event.turnId ? { chatId, eventId: event.eventId ?? randomUUID() } : {}),
       seq: ++stream.seq,
     } as SequencedAgentIpcEvent<Event>;
     stream.events.push(sequenced);
@@ -343,6 +344,7 @@ export type TurnActivity = TurnIdentity & {
 };
 export type AgentTurnStatus = 'running' | 'done' | 'failed' | 'stopped';
 type TurnRecord = {
+  clientRequestId: string;
   turnId: string;
   status: AgentTurnStatus;
   failure?: unknown;
@@ -513,7 +515,7 @@ export function createAgentChatService({
     appendPart: async (chatId, part) => {
       const projectId = chatProjects.get(chatId)!;
       const last = (await chats.state(projectId, chatId)).messages.at(-1);
-      return last?.role === 'assistant' && activeTurns.has(chatId)
+      return last?.role === 'assistant' && !!last.turnId && last.turnId === activeTurns.get(chatId)?.turnId
         ? chats.appendPart(projectId, chatId, last.id, part)
         : chats.appendMessage(projectId, chatId, {
             id: randomUUID(),
@@ -730,9 +732,9 @@ export function createAgentChatService({
           ...context,
           references,
           attachments: saved,
-          ...(delivery
-            ? { clientRequestId: delivery.id, document: delivery.draft, beforePrompt: delivery.beforePrompt }
-            : {}),
+          turnId: record.turnId,
+          clientRequestId: record.clientRequestId,
+          ...(delivery ? { document: delivery.draft, beforePrompt: delivery.beforePrompt } : {}),
           ...(grant ? { assertTurn: () => grant.assert() } : {}),
           requestPermission: payload => requestCard(chatId, 'permission', payload, turn),
           requestElicitation: request => {
@@ -752,7 +754,7 @@ export function createAgentChatService({
       activeTurns.delete(chatId);
       if (stopRequested.delete(chatId)) {
         outcome = 'stopped';
-        await chats.markStopped(projectId, chatId, Date.now());
+        await chats.markStopped(projectId, chatId, Date.now(), record.turnId);
       }
       onTurnEnded?.(outcome, chatId, projectId);
     }
@@ -789,10 +791,12 @@ export function createAgentChatService({
     activeTurns.set(chatId, turn);
     stopRequested.delete(chatId);
     running.add(chatId);
-    chats.publishRunning(projectId, chatId, true);
+    const owner = { turnId: identity.turnId, clientRequestId: delivery?.id ?? randomUUID() };
+    chats.publishRunning(projectId, chatId, true, owner);
     onTurnStarted?.(projectId, text, { runtime: chat.source, model: chat.model });
     const record: TurnRecord = {
       turnId: identity.turnId,
+      clientRequestId: owner.clientRequestId,
       status: 'running',
       startedAt: Date.now(),
       settled: Promise.resolve(),
@@ -807,7 +811,7 @@ export function createAgentChatService({
       })
       .finally(() => {
         running.delete(chatId);
-        chats.publishRunning(projectId, chatId, false);
+        chats.publishRunning(projectId, chatId, false, owner);
         changed(chatId);
       });
     return record;

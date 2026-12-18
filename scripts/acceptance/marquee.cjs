@@ -36,14 +36,15 @@ module.exports = async ({ test, run, c, wait, dump, png, click, key }) => {
             pointer: trace.pointer,
             shift: e.shiftKey,
             trusted: e.isTrusted,
-            target: e.target.closest('[data-testid=canvas]') ? 'canvas' : e.target.tagName,
-            node: e.target.closest('[data-node-id]')?.dataset.nodeId,
+            hit: e.target.className?.toString(),
+            target: e.target.closest?.('[data-testid=canvas]') ? 'canvas' : e.target.tagName,
+            node: e.target.closest?.('[data-node-id]')?.dataset.nodeId,
           });
         },
         true,
       );
   });
-  if (test.params.event || id === 'R04-SHIFT') await click(165, 151);
+  if (test.params.event || id === 'R04-SHIFT') await click(665, 771);
   const init = async () =>
     run(real => {
       const request = requestAnimationFrame.bind(window),
@@ -183,6 +184,8 @@ module.exports = async ({ test, run, c, wait, dump, png, click, key }) => {
         });
       await point(end, mod);
       if (real) {
+        await wait(550);
+        await png('held');
         await run(
           ms =>
             new Promise(resolve => {
@@ -225,7 +228,7 @@ module.exports = async ({ test, run, c, wait, dump, png, click, key }) => {
             await snap('resize', ms);
             await many('hold', 12, ms);
           }
-          if (id === 'R04-REV' || id === 'R04-OUT') {
+          if (id === 'R04-REV' || id === 'R04-OUT' || id === 'R04-SHIFT') {
             end = [560, 490];
             await point(end);
             await wait(40);

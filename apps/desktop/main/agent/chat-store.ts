@@ -53,6 +53,7 @@ const isStreamDelta = (patch: Partial<AgentPart>) => {
     (keys[0] === 'text' || (keys[0] === 'input' && typeof (patch as { input?: unknown }).input === 'string'))
   );
 };
+
 /**
  * transcript.jsonl is an append-only log: a line is either a whole message or `{messageId,index,part}` for one changed part; on load
  * the last record wins, in first-seen order; `{retracted}` removes a turn the agent refused before answering. A part update appends only that part, never the whole message: one assistant turn can
@@ -60,6 +61,11 @@ const isStreamDelta = (patch: Partial<AgentPart>) => {
  * Messages live in memory once loaded, so deltas use bounded append snapshots instead of rewriting the transcript. A crash loses
  * only the deltas after the last completed batch, plus a torn final line, which loading drops.
  */
+function ownerOf(message: AgentMessage) {
+  const { turnId, clientRequestId } = message;
+  return turnId && clientRequestId ? { turnId, clientRequestId } : undefined;
+}
+
 export class ChatStore {
   private readonly loaded = new Map<string, { projectId: string; messages: Promise<AgentMessage[]> }>();
 
@@ -72,6 +78,7 @@ export class ChatStore {
   private readonly liveStates = new Map<
     string,
     {
+      activeTurn?: AgentChatState['activeTurn'];
       stalled?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentStalled;
       plan?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentPlan;
       elicitation?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentElicitation;
@@ -94,8 +101,9 @@ export class ChatStore {
   }
 
   /** The main process alone knows whether a chat's turn runs; a reopened panel learns it from these events. */
-  publishRunning(projectId: string, chatId: string, running: boolean) {
-    this.notify?.(projectId, chatId, { type: 'running', running });
+  publishRunning(projectId: string, chatId: string, running: boolean, owner?: AgentChatState['activeTurn']) {
+    this.live(chatId).activeTurn = running ? owner : undefined;
+    this.notify?.(projectId, chatId, { type: 'running', running, ...owner });
   }
 
   publishStalled(
@@ -104,7 +112,7 @@ export class ChatStore {
     stalled: import('../../../../packages/shared/ipc/agent-chat-contract').AgentStalled | undefined,
   ) {
     this.live(chatId).stalled = stalled;
-    this.notify?.(projectId, chatId, { type: 'stalled', stalled });
+    this.notify?.(projectId, chatId, { type: 'stalled', stalled, ...this.live(chatId).activeTurn });
   }
 
   publishConfig(
@@ -122,7 +130,7 @@ export class ChatStore {
     plan: import('../../../../packages/shared/ipc/agent-chat-contract').AgentPlan | undefined,
   ) {
     this.live(chatId).plan = plan;
-    this.notify?.(projectId, chatId, { type: 'plan', plan });
+    this.notify?.(projectId, chatId, { type: 'plan', plan, ...this.live(chatId).activeTurn });
   }
 
   /** `undefined` once the question is answered or abandoned. */
@@ -132,7 +140,7 @@ export class ChatStore {
     elicitation: import('../../../../packages/shared/ipc/agent-chat-contract').AgentElicitation | undefined,
   ) {
     this.live(chatId).elicitation = elicitation;
-    this.notify?.(projectId, chatId, { type: 'elicitation', elicitation });
+    this.notify?.(projectId, chatId, { type: 'elicitation', elicitation, ...this.live(chatId).activeTurn });
   }
 
   /** The plan and open question of a running turn, for a panel that subscribes mid-turn. Memory only, like the turn itself. */
@@ -178,6 +186,8 @@ export class ChatStore {
   }
 
   publicState(pid: string, state: AgentChatState) {
+    const activeTurn = this.liveStates.get(state.sessionId)?.activeTurn;
+    if (activeTurn) state = { ...state, activeTurn };
     const material = this.material;
     return material
       ? {
@@ -324,6 +334,7 @@ export class ChatStore {
       this.changed(chatId, message.id, message.parts);
       this.notify?.(projectId, chatId, {
         type: 'message',
+        ...ownerOf(message),
         message: this.material?.publicMessage(projectId, chatId, message) ?? message,
       });
       return message;
@@ -340,6 +351,7 @@ export class ChatStore {
       this.changed(chatId, message.id, message.parts);
       this.notify?.(projectId, chatId, {
         type: 'message',
+        ...ownerOf(message),
         message: this.material?.publicMessage(projectId, chatId, message) ?? message,
       });
       return message;
@@ -352,12 +364,12 @@ export class ChatStore {
     return this.serial(chatId, async () => {
       await this.appendRecord(projectId, chatId, { retracted: messageIds });
       messages.splice(0, messages.length, ...messages.filter(message => !messageIds.includes(message.id)));
-      this.notify?.(projectId, chatId, { type: 'retracted', messageIds });
+      this.notify?.(projectId, chatId, { type: 'retracted', messageIds, ...this.live(chatId).activeTurn });
     });
   }
 
   /** Marks the last assistant message of the running turn as ended by the user's Stop; a turn that produced nothing has no message to mark. */
-  async markStopped(projectId: string, chatId: string, stoppedAt: number) {
+  async markStopped(projectId: string, chatId: string, stoppedAt: number, turnId?: string) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
       const lastUser = messages.map(message => message.role).lastIndexOf('user');
@@ -365,11 +377,12 @@ export class ChatStore {
         .slice(lastUser + 1)
         .reverse()
         .find(item => item.role === 'assistant' && item.parts.some(part => part.type !== 'approval'));
-      if (!message) return;
+      if (!message || (turnId && message.turnId !== turnId)) return;
       message.stoppedAt = stoppedAt;
       await this.appendRecord(projectId, chatId, message);
       this.notify?.(projectId, chatId, {
         type: 'message',
+        ...ownerOf(message),
         message: this.material?.publicMessage(projectId, chatId, message) ?? message,
       });
     });
@@ -414,7 +427,7 @@ export class ChatStore {
       await this.appendRecord(projectId, chatId, { messageId, index, part });
       message.parts.push(part);
       this.changed(chatId, messageId, [part]);
-      this.notify?.(projectId, chatId, { type: 'part', messageId, part });
+      this.notify?.(projectId, chatId, { type: 'part', ...ownerOf(message), messageId, part });
       return part;
     });
   }
@@ -441,7 +454,7 @@ export class ChatStore {
       }
       message.parts[index] = part;
       this.changed(chatId, messageId, [message.parts[index]]);
-      this.notify?.(projectId, chatId, { type: 'part', messageId, part: message.parts[index] });
+      this.notify?.(projectId, chatId, { type: 'part', ...ownerOf(message), messageId, part: message.parts[index] });
       return message.parts[index];
     });
   }

@@ -97,7 +97,9 @@ export interface AgentMessageAttachment {
   mimeType: string;
   path?: string;
 }
+export type AgentTurnOwner = { turnId: string; clientRequestId: string };
 export interface AgentMessage {
+  turnId?: string;
   owner?: string;
   clientRequestId?: string;
   document?: import('../media/prompt-document').PromptDocument;
@@ -193,6 +195,8 @@ export interface AgentElicitation {
 export type AgentElicitationAnswer =
   { action: 'accept'; content: Record<string, AgentElicitationValue> } | { action: 'decline' } | { action: 'cancel' };
 export interface AgentChatState {
+  activeTurn?: AgentTurnOwner;
+  starting?: string;
   chatScope?: string;
   sessionId: string;
   source: AgentSource;

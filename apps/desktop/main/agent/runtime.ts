@@ -20,6 +20,7 @@ export interface RuntimeContext {
   /** Recheck the host admission after adapter startup and before sending a prompt. */
   assertTurn?(): void;
   beforePrompt?(): void;
+  turnId?: string;
   clientRequestId?: string;
   document?: import('../../../../packages/shared/media/prompt-document').PromptDocument;
   cwd?: string;

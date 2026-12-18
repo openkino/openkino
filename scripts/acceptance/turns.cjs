@@ -50,6 +50,7 @@ module.exports = async ({ run, c, bench, test, w, png, dump, click, wait }) => {
           starting: visible(status) ? status.dataset.requestId : null,
           rows,
           userCount: users.length,
+          queuedRequests: qa('[data-testid=agent-queued-message]').map(e => e.dataset.queueId),
           queue: qa('[data-testid=agent-queued-message]').map(e => e.innerText),
           running: q('[data-testid=agent-panel]')?.dataset.running,
           text: q('[data-testid=agent-input]')?.innerText,

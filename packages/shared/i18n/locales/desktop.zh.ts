@@ -2407,6 +2407,7 @@ const productionMessages = {
   'desktop.chooseAgent': ['选择 Agent'],
   'desktop.newChat': ['新建对话'],
   'desktop.running': ['运行中'],
+  'desktop.agentStarting': ['发送中…'],
   'desktop.thinking': ['思考中'],
   'desktop.working': ['处理中'],
   'desktop.agentAuthExpired': ['认证已失效，请先登录后再试'],

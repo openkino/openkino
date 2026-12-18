@@ -30,7 +30,7 @@ export function board({ params: p, id }, v, f, [width]) {
   for (let i = 0; i < cols * rows; i++) add('t' + i, 350 + (i % cols) * 117.6, 277 + Math.floor(i / cols) * 112);
   const off = p.offscreenPx ?? f.targetCssPx[0] - w;
   add('target', dx ? right + off : 630, dy ? bottom + off : f.targetCssPx[1]);
-  add('guard', 130, 130);
+  add('guard', p.event || id === 'R04-SHIFT' ? 630 : 130, p.event || id === 'R04-SHIFT' ? 750 : 130);
   if (id === 'R04-LONG') add('third', right * 2 + 325, 389);
   return {
     agent,
@@ -118,6 +118,15 @@ export function checkBox({ item, frames, log, inputs, check, f, variant }) {
       step = dist(r, a);
     peak = Math.max(step, peak);
     check(step <= (f.speedCapPxPerSec * f.dtCapMs) / 1000 + 0.02, 'dt cap');
+    if (variant !== 'real') {
+      const edgeSpeed = distance => f.speedCapPxPerSec * Math.pow(Math.max(0, 32 - distance) / 32, 2);
+      const vx = edgeSpeed(ex - r.rail[0] - r.rail[2]) - edgeSpeed(l + w - ex);
+      const vy = edgeSpeed(ey - t) - edgeSpeed(t + h - ey);
+      const dt = Math.min(f.dtCapMs, r.t - a.t) / 1000;
+      const k = dt * Math.min(1, f.speedCapPxPerSec / Math.hypot(vx, vy));
+      check(close([x - a.cam[0], y - a.cam[1]], [vx * k, vy * k], 0.015), 'edge velocity');
+      check(r.autopan === 1, 'one loop');
+    }
     if (r.tag === 'center') check(!step, 'center drift');
     else if (!['reverse', 'turn'].includes(r.tag)) {
       for (const [j, axis] of [b.dx, b.dy].entries())
@@ -147,7 +156,14 @@ export function checkBox({ item, frames, log, inputs, check, f, variant }) {
     );
   if (s === 'OUT') check(!edge.ids.includes('target') && edge.pointer[0] > edge.canvas[2] && at('center'), 'outside');
   if (s === 'SHIFT')
-    check(edge.canvas[2] !== last.canvas[2] && last.ids.includes('guard') && pressed.at(-1).shift, 'shift and resize');
+    check(
+      edge.canvas[2] !== last.canvas[2] &&
+        at('half').ids.includes('target') &&
+        !last.ids.includes('target') &&
+        last.ids.includes('guard') &&
+        pressed.at(-1).shift,
+      'shift and resize',
+    );
   if (s === 'RATE' || s === 'POS')
     check(
       peak <= (f.speedCapPxPerSec * Math.min(f.dtCapMs, variant === 'background' ? 1000 : 1000 / b.hz)) / 1000 + 0.02,

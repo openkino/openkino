@@ -437,11 +437,19 @@ export class AcpRuntime implements AgentRuntime {
       parts: [{ type: 'text', text }],
       ...(context.references?.length ? { references: context.references } : {}),
       ...messageAttachments(context),
+      turnId: context.turnId,
       clientRequestId: context.clientRequestId,
       document: context.document,
     };
     await this.store.appendMessage(this.projectId, chatId, user);
-    let assistant: AgentMessage = { id: randomUUID(), role: 'assistant', createdAt: Date.now(), parts: [] };
+    let assistant: AgentMessage = {
+      turnId: context.turnId,
+      clientRequestId: context.clientRequestId,
+      id: randomUUID(),
+      role: 'assistant',
+      createdAt: Date.now(),
+      parts: [],
+    };
     await this.store.appendMessage(this.projectId, chatId, assistant);
     // Tools can finish after their prompt ends. Recover their owners from the transcript before consuming the next turn's updates.
     const writer = this.updateWriter(chatId, await this.toolOwners(chatId), () => assistant);
@@ -488,16 +496,25 @@ export class AcpRuntime implements AgentRuntime {
     // A steer is the user speaking mid-turn, so what the agent says next belongs below it.
     this.openSteer = async (steerText, references, submission) => {
       await writer.close();
+      const clientRequestId = submission?.clientRequestId ?? randomUUID();
       await this.store.appendMessage(this.projectId, chatId, {
         id: randomUUID(),
         role: 'user',
         createdAt: Date.now(),
         parts: [{ type: 'text', text: steerText }],
-        clientRequestId: submission?.clientRequestId,
+        turnId: context.turnId,
+        clientRequestId,
         document: submission?.document,
         ...(references?.length ? { references } : {}),
       });
-      assistant = { id: randomUUID(), role: 'assistant', createdAt: Date.now(), parts: [] };
+      assistant = {
+        turnId: context.turnId,
+        clientRequestId,
+        id: randomUUID(),
+        role: 'assistant',
+        createdAt: Date.now(),
+        parts: [],
+      };
       await this.store.appendMessage(this.projectId, chatId, assistant);
     };
     const opened = assistant;

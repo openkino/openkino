@@ -1894,7 +1894,11 @@ async function initialize(): Promise<void> {
     event.sender.send(
       'agent:event',
       chatId,
-      agentIpcHub.emit(chatId, { type: 'running', running: agentChatService.isRunning(chatId) }),
+      agentIpcHub.emit(chatId, {
+        type: 'running',
+        running: agentChatService.isRunning(chatId),
+        ...agentChatStore.live(chatId).activeTurn,
+      }),
     );
     const live = agentChatStore.live(chatId);
     event.sender.send('agent:event', chatId, agentIpcHub.emit(chatId, { type: 'stalled', stalled: live.stalled }));

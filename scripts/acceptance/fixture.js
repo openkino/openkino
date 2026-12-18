@@ -50,11 +50,14 @@ const chat = {
   model: 'gpt-6.3-astra',
   title: '离线测试 | 右侧面板的显示和输入',
   running: true,
+  activeTurn: { turnId: 'sample-turn', clientRequestId: 'sample-request' },
   messages: [
     ...Array.from({ length: batchB || videoCase || composerCase ? 12 : f.messageCount - 2 }, (_, i) => build(i)),
-    build(12, '继续处理画布。'),
+    { ...build(12, '继续处理画布。'), turnId: 'sample-turn', clientRequestId: 'sample-request' },
     {
       id: 'live',
+      turnId: 'sample-turn',
+      clientRequestId: 'sample-request',
       role: 'assistant',
       createdAt: Date.now(),
       parts: [{ id: 'tool', type: 'tool', name: 'read', input: {}, status: 'running', startedAt: Date.now() }],

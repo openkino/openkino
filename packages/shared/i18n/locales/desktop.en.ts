@@ -2650,6 +2650,7 @@ const productionMessages = {
   'desktop.chooseAgent': ['Choose an Agent'],
   'desktop.newChat': ['New chat'],
   'desktop.running': ['Running'],
+  'desktop.agentStarting': ['Sending…'],
   'desktop.thinking': ['Thinking'],
   'desktop.working': ['Working'],
   'desktop.agentAuthExpired': ['Sign in again and retry.'],

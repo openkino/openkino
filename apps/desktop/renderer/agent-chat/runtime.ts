@@ -11,6 +11,7 @@ import type {
 } from '../../../../packages/shared/ipc/agent-chat-contract';
 import { LOCAL_AGENT_NAMES } from '../../../../packages/shared/ipc/agent-chat-contract';
 
+import { runningState, TurnInbox } from './turn-inbox';
 import { AgentOutbox, handoffDocument, type PendingAgentSend } from './outbox';
 export interface AgentPromptQueue {
   items: readonly PendingAgentSend[];
@@ -48,13 +49,13 @@ export function useAgentChatIpcRuntime(
   const stopping = useRef(false);
   const staging = useRef(Promise.resolve());
   const steering = useRef(false);
-  const lastSeq = useRef(0);
+
   // Set while this mount awaits its own send, which then settles the turn and drains the queue itself.
   const dispatching = useRef(false);
   const mounted = useRef(true);
   const drainRef = useRef<() => void>(() => undefined);
   useEffect(() => {
-    lastSeq.current = 0;
+    const inbox = new TurnInbox(initialState);
     mounted.current = true;
     void outbox
       .reconcile()
@@ -68,52 +69,57 @@ export function useAgentChatIpcRuntime(
           }));
       })
       .catch(console.error);
-    const unsubscribe = window.studio.onAgentEvent!(state.sessionId, event => {
-      if (event.seq <= lastSeq.current) return;
-      lastSeq.current = event.seq;
-      // The main process owns the running state; a chat reopened mid-turn learns it ended only from here.
-      if (event.type === 'running') {
-        const running = event.running as boolean;
-        setState(current => ({ ...current, running }));
-        if (!dispatching.current) {
-          busy.current = running;
-          if (!running) drainRef.current();
+    const unsubscribe = window.studio.onAgentEvent!(state.sessionId, incoming => {
+      for (const event of inbox.receive(incoming)) {
+        // The main process owns the running state; a chat reopened mid-turn learns it ended only from here.
+        if (event.type === 'running') {
+          const running = event.running as boolean;
+          setState(current => runningState(current, event));
+          if (!dispatching.current) {
+            busy.current = running;
+            if (!running) drainRef.current();
+          }
         }
-      }
-      if (event.type === 'message')
-        setState(current => {
-          const message = event.message as AgentMessage;
-          if (current.messages.some(item => item.id === message.id))
-            return { ...current, messages: current.messages.map(item => (item.id === message.id ? message : item)) };
-          return { ...current, messages: [...current.messages, message] };
-        });
-      if (event.type === 'retracted')
-        setState(current => ({
-          ...current,
-          messages: current.messages.filter(message => !(event.messageIds as string[]).includes(message.id)),
-        }));
-      if (event.type === 'modes') setState(current => ({ ...current, modes: event.modes as AgentSessionModes }));
-      if (event.type === 'config') setState(current => ({ ...current, config: event.config as AgentSessionConfig }));
-      if (event.type === 'plan') setState(current => ({ ...current, plan: event.plan as AgentChatState['plan'] }));
-      if (event.type === 'stalled')
-        setState(current => ({ ...current, stalled: event.stalled as AgentChatState['stalled'] }));
-      if (event.type === 'elicitation')
-        setState(current => ({ ...current, elicitation: event.elicitation as AgentChatState['elicitation'] }));
-      // A part the message does not have yet is a new one, appended in stream order.
-      if (event.type === 'part')
-        setState(current => ({
-          ...current,
-          messages: current.messages.map(message => {
-            if (message.id !== event.messageId) return message;
-            const id = (event.part as AgentPart & { id: string }).id;
+        if (event.type === 'message')
+          setState(current => {
+            const message = event.message as AgentMessage;
+            if (current.messages.some(item => item.id === message.id))
+              return { ...current, messages: current.messages.map(item => (item.id === message.id ? message : item)) };
+            const accepted = message.role === 'user' && message.clientRequestId === current.starting;
             return {
-              ...message,
-              parts: message.parts.some(part => 'id' in part && part.id === id)
-                ? message.parts.map(part => ('id' in part && part.id === id ? (event.part as AgentPart) : part))
-                : [...message.parts, event.part as AgentPart],
+              ...current,
+              starting: accepted ? undefined : current.starting,
+              messages: [...current.messages, message],
             };
-          }),
-        }));
+          });
+        if (event.type === 'retracted')
+          setState(current => ({
+            ...current,
+            messages: current.messages.filter(message => !(event.messageIds as string[]).includes(message.id)),
+          }));
+        if (event.type === 'modes') setState(current => ({ ...current, modes: event.modes as AgentSessionModes }));
+        if (event.type === 'config') setState(current => ({ ...current, config: event.config as AgentSessionConfig }));
+        if (event.type === 'plan') setState(current => ({ ...current, plan: event.plan as AgentChatState['plan'] }));
+        if (event.type === 'stalled')
+          setState(current => ({ ...current, stalled: event.stalled as AgentChatState['stalled'] }));
+        if (event.type === 'elicitation')
+          setState(current => ({ ...current, elicitation: event.elicitation as AgentChatState['elicitation'] }));
+        // A part the message does not have yet is a new one, appended in stream order.
+        if (event.type === 'part')
+          setState(current => ({
+            ...current,
+            messages: current.messages.map(message => {
+              if (message.id !== event.messageId) return message;
+              const id = (event.part as AgentPart & { id: string }).id;
+              return {
+                ...message,
+                parts: message.parts.some(part => 'id' in part && part.id === id)
+                  ? message.parts.map(part => ('id' in part && part.id === id ? (event.part as AgentPart) : part))
+                  : [...message.parts, event.part as AgentPart],
+              };
+            }),
+          }));
+      }
     });
     // The first send starts the session itself and shows any failure, so a failed warm-up only leaves the menu shorter.
     window.studio.agentInvoke!({ chatId: state.sessionId, method: 'prepareChat' }).catch(console.error);
@@ -150,7 +156,17 @@ export function useAgentChatIpcRuntime(
     };
     const without = (id: string) => itemsRef.current.filter(item => item.id !== id);
     const find = (id: string) => itemsRef.current.find(item => item.id === id)!;
-    const showError = (error: unknown) => setState(current => ({ ...current, error: draftError(error, zh) }));
+    const showError = (error: unknown) => {
+      const signIn = /authentication required|auth_required|unauthori[sz]ed|请先登录|401\b/i.test(String(error));
+      setState(current => ({
+        ...current,
+        error: signIn
+          ? zh
+            ? '请先登录，再发送消息。'
+            : 'Sign in required. Please authenticate to send.'
+          : draftError(error, zh),
+      }));
+    };
     const drain = () => {
       if (pausedRef.current || busy.current || steering.current || !mounted.current) return;
       const [next, ...rest] = itemsRef.current;
@@ -161,7 +177,15 @@ export function useAgentChatIpcRuntime(
     const dispatch = async (item: PendingAgentSend, fromQueue = false) => {
       busy.current = true;
       dispatching.current = true;
-      setState(current => ({ ...current, running: true, error: undefined, failedSend: undefined, notice: undefined }));
+      setState(current => ({
+        ...current,
+        running: true,
+        starting: item.id,
+        activeTurn: undefined,
+        error: undefined,
+        failedSend: undefined,
+        notice: undefined,
+      }));
       let proceed = true;
       try {
         await outbox.deliver(item, 'send');
@@ -188,7 +212,7 @@ export function useAgentChatIpcRuntime(
         busy.current = false;
         dispatching.current = false;
         stopping.current = false;
-        setState(current => ({ ...current, running: false }));
+        setState(current => ({ ...current, running: false, starting: undefined, activeTurn: undefined }));
         if (proceed) drain();
       }
     };
