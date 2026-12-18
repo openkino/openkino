@@ -7,7 +7,7 @@ p.viewport = { x: 0, y: 0, zoom: 0.1 };
 let seq = 0;
 const args = new URLSearchParams(location.search);
 
-const { params, fixture: f, locale, id } = JSON.parse(args.get('test'));
+const { params, fixture: f, locale, id, exportCard } = JSON.parse(args.get('test'));
 const composerCase = id.startsWith('R10');
 const videoCase = id.startsWith('R05');
 const n = videoCase || composerCase ? 0 : 22;
@@ -127,6 +127,11 @@ if (videoCase) {
   });
   const video = 'data:video/mp4;base64,DEMO_MP4';
   p.nodes = [source, ...Array.from({ length: params.count ?? params.refs }, (_, i) => makeEdit(i))];
+  if (exportCard) {
+    const card = makeEdit(0);
+    Object.assign(card, { x: 200, y: 160, width: 500, height: 360, assetId: 'a' });
+    p.nodes = [card];
+  }
   p.assets = {
     a: {
       id: 'a',

@@ -179,13 +179,12 @@ export function checkVideo(item, log) {
     );
     check(Math.abs(get('seek')?.media?.time - f.durationSec / 2) <= 0.25, 'scrub');
     check(log.flatMap(s => s.events).filter(e => e.trusted && e.e === 'click' && e.play).length === 2, 'clicks');
-    if (id === 'R05-VID') {
+    if (id === 'R05-VID' || (p.width < 500 && p.selected)) {
       check(get('mute')?.media?.muted !== pause?.media?.muted && get('rate')?.media?.rate === 2, 'mute/rate');
       check(
         get('shot')?.captures?.[0]?.size > 0 && get('preview')?.preview && get('preview').fullscreen,
         'capture/preview',
       );
-      check(get('subtitle')?.subtitle > 0.7, 'subtitle');
     }
   } else if (id === 'R05-DEL')
     check(

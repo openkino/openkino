@@ -35,3 +35,22 @@ direct-open controls in Electron 44 on macOS. To recalibrate on a new reference
 device, review DPR 1 idle, DPR 2 idle and DPR 2 first typing frames individually,
 then run masks.mjs with those three paths in order. Inspect changes and rerun
 the original regressions before approval. The suite never updates masks.
+
+For the source-player regression, build the original title-bar fix (`prior`)
+alongside the diagnostic reference and the candidate. This historical check
+should reject the short players while accepting the 500px control.
+
+```sh
+out=$(mktemp -d)
+node scripts/acceptance/build.mjs "$out" base prior head
+node scripts/acceptance/run.mjs "$out" prior R05-150R1H R05-150R1S R05-220R1S R05-500R1H
+node scripts/acceptance/run.mjs "$out" head R01-Z10S R05-150R1S R05-220R1S R10-STEER
+```
+
+Every transport case saves play and seek composites, full player crops and
+subtitle strips. Compare clean/subtitles.json with clean/video.json and the
+decoded band.png. The checker maps the 640×360 movie's centered contain
+rectangle into the actual capture, probes the thumb above and below the
+range element, and tests expected text and background pixels separately.
+Each paused frame has a negative control with just one letter masked. The
+preview and export checks reuse the same generated media.

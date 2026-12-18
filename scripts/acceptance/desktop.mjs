@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import electron from 'electron';
+// A reproducible comparison against the first title-bar fix.
+export const beforeSubtitleFix = 'b0b2f02f13a8b19d3757464f7c773906092f9c87';
 export const spec = JSON.parse(readFileSync(new URL('cases-v1.json', import.meta.url)));
 export function desktop(root, name, dir, item, extras = {}) {
   const { locale, viewportCssPx: viewport, dpr } = spec.environment;

@@ -1,4 +1,4 @@
-/* global q, qa, rect, center, mock, events, probe */
+/* global q, qa, rect, center, mock, events, probe, viewVideo */
 module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key }) => {
   const { params: p, fixture: f, id } = test;
   const chip = '.node-used-in',
@@ -25,6 +25,45 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
         },
         true,
       );
+    window.viewVideo = video => {
+      const style = getComputedStyle(video);
+      const seek = q('.video-controls input');
+      if (!seek) return null;
+      const [x, y, width, height] = rect(seek);
+      const zoom = width / seek.offsetWidth;
+      const ratio = (seek.valueAsNumber - Number(seek.min)) / (Number(seek.max) - Number(seek.min));
+      const middle = y + height / 2;
+      // Probe the native range's thumb outside its much thinner layout box.
+      let extent = 0;
+      for (let i = -12; i <= 12; i++) {
+        const px = x + ratio * width + i * zoom;
+        for (let j = 1; j <= 12; j++) {
+          if (
+            document.elementFromPoint(px, middle - j * zoom) === seek ||
+            document.elementFromPoint(px, middle + j * zoom) === seek
+          )
+            extent = Math.max(extent, j);
+        }
+      }
+      const hidden = e => {
+        for (; e; e = e.parentElement) {
+          const cs = getComputedStyle(e);
+          if (cs.display === 'none' || cs.visibility !== 'visible' || +cs.opacity === 0) return true;
+        }
+        return false;
+      };
+      return {
+        box: rect(video),
+        size: [video.videoWidth, video.videoHeight],
+        fit: style.objectFit,
+        position: style.objectPosition,
+        zoom,
+        ratio,
+        extent,
+        visible: !hidden(video) && !hidden(seek),
+        dpr: devicePixelRatio,
+      };
+    };
     window.probe = el => {
       if (!el) return null;
       const [x, y, w, h] = rect(el),
@@ -43,6 +82,33 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
       return { rect: rect(el), hits, title: el.title, label: el.getAttribute('aria-label'), disabled: el.disabled };
     };
   });
+  if (test.exportCard) {
+    const selector = '.edit-node-cover .video-player';
+    const [x, y] = await run(s => center(s), selector);
+    await move(x, y);
+    await wait(140);
+    await click(selector + ' [data-video-playback]');
+    await wait(660);
+    await click(selector + ' [data-video-playback]');
+    await png('export');
+    dump(
+      'export.json',
+      await run(() => {
+        const v = q('.edit-node-cover video');
+        return {
+          size: [v.videoWidth, v.videoHeight],
+          duration: v.duration,
+          paused: v.paused,
+          time: v.currentTime,
+          fit: getComputedStyle(v).objectFit,
+          rect: rect(v),
+          box: rect('.edit-node-cover'),
+          events: events.filter(e => e.play && e.trusted && e.e === 'click'),
+        };
+      }),
+    );
+    return;
+  }
   const take = async tag => {
     const data = await run(() => {
       const v = q('.video-player video'),
@@ -60,6 +126,14 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
         btn: probe(button),
         time: probe(q('.video-controls span')),
         seek: probe(q('.video-controls input')),
+        clocks: qa('.video-controls span')
+          .filter(e => e.parentElement.classList.contains('video-controls'))
+          .map(probe),
+        ports: qa('[data-node-id=source] .node-port').map(probe),
+        resize: probe(q('[data-node-id=source] .resize-handle')),
+        badge: probe(q('[data-prompt-node=source] .prompt-generation-badge')),
+        assetReady: rect('[data-node-id=source] .asset-ready'),
+        view: v && viewVideo(v),
         tools: qa('.video-controls button,.video-top button').map(probe),
         media: v && {
           paused: v.paused,
@@ -162,6 +236,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     await wait(80);
     sample = await take('playing');
   }
+  if (sample.media) await take('playFrame');
   await png('play');
   if (!sample.media) return;
   await move(x + w * 0.5, y + h * 0.45);
@@ -182,19 +257,31 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
   await wait(190);
   await take('seek');
   await png('seek');
-  if (id === 'R05-VID') {
-    const [left, top, width, height] = await run('rect(".video-player")');
-    const sub = await png('subtitle', {
-      x: Math.round(left + 0.12 * width),
-      y: Math.round(top + 0.58 * height),
-      width: Math.floor(0.76 * width),
-      height: Math.floor(0.09 * height),
+  // Mask a single letter in the actual composite without moving the controls.
+  if (!test.inject) {
+    await run(() => {
+      const v = q('.video-player video');
+      const [x, y, w, h] = rect(v);
+      const s = Math.min(w / v.videoWidth, h / v.videoHeight);
+      const mark = document.createElement('div');
+      mark.id = 'cover-letter';
+      Object.assign(mark.style, {
+        position: 'fixed',
+        zIndex: 99999,
+        pointerEvents: 'none',
+        background: 'cyan',
+        left: x + (w - v.videoWidth * s) / 2 + 240 * s + 'px',
+        top: y + (h - v.videoHeight * s) / 2 + 209 * s + 'px',
+        width: 19 * s + 'px',
+        height: 24 * s + 'px',
+      });
+      document.body.append(mark);
     });
-    const pixels = sub.toBitmap();
-    let cyan = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 170 && pixels[i + 1] > 170 && pixels[i + 2] < 80) cyan++;
-    await take('subtitle');
-    log.at(-1).subtitle = (cyan * 4) / pixels.length;
+    await wait(80);
+    await png('letter');
+    await run('q("#cover-letter").remove()');
+  }
+  if (id === 'R05-VID' || (p.selected && p.width < 500)) {
     await click('.video-top button');
     await take('mute');
     await click('.video-top button');
@@ -208,5 +295,19 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     await wait(350);
     await take('preview');
     await png('preview');
+    await click('[data-preview-playback]');
+    const preview = await run(() => {
+      const video = q('.media-preview video');
+      return {
+        paused: video.paused,
+        rect: rect(video),
+        size: [video.videoWidth, video.videoHeight],
+        source: video.currentSrc === q('.video-player video').currentSrc,
+        controls: rect('.preview-video-controls'),
+        buttons: qa('.preview-video-controls button').map(probe),
+        time: video.currentTime,
+      };
+    });
+    dump('preview.json', preview);
   }
 };

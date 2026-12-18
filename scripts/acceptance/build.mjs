@@ -1,3 +1,4 @@
+import { beforeSubtitleFix } from './desktop.mjs';
 import { build } from 'vite';
 import { buildSync } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -38,12 +39,18 @@ ff(
   mp4,
 );
 ff('-i', mp4, '-frames:v', '1', poster);
+// Independent decoded reference: stationary band, no compositor overlays.
+ff('-i', mp4, '-frames:v', '1', '-vf', 'crop=640:42:0:204', join(out, 'band.png'));
 const asset = f => readFileSync(f).toString('base64');
 for (const name of process.argv.slice(3)) {
   const root = join(out, name + '-src');
   mkdirSync(root);
   const ref =
-    name === 'base' ? spec.diagnosticBaseline : execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    name === 'base'
+      ? spec.diagnosticBaseline
+      : name === 'prior'
+        ? beforeSubtitleFix
+        : execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   const tree = execFileSync(
     'git',
     [

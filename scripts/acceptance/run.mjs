@@ -2,7 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { spec, desktop } from './desktop.mjs';
+import { checkSubtitles } from './subtitle.mjs';
+import { spec, desktop, beforeSubtitleFix } from './desktop.mjs';
 import { checkComposer, checkSend, checkPaint, checkVideo, read } from './check.mjs';
 import { controls } from './pixels.mjs';
 import { driveSend } from './send.mjs';
@@ -21,7 +22,7 @@ const [out, name, ...filter] = process.argv.slice(2);
 const root = resolve(out),
   baseSha = spec.diagnosticBaseline,
   headSha = git('rev-parse', 'HEAD'),
-  candidateSha = name === 'base' ? baseSha : headSha;
+  candidateSha = name === 'base' ? baseSha : name === 'prior' ? beforeSubtitleFix : headSha;
 for (const [bundle, expected] of [
   ['base', baseSha],
   [name, candidateSha],
@@ -36,7 +37,7 @@ for (const [bundle, expected] of [
 }
 const suite = hashFiles(resolve('scripts/acceptance'));
 if (
-  !['base', 'head'].includes(name) ||
+  !['base', 'prior', 'head'].includes(name) ||
   suite['cases-v1.json'] !== '642c0abf9404839e66c108edee3d8030ca440fd6b964f260315a942e4b61bbe6'
 )
   throw Error('Unreviewed suite or version');
@@ -49,6 +50,7 @@ mkdirSync(dir);
 const artifacts = {
   ...hashFiles(join(root, name)),
   video: digest(readFileSync(join(root, 'clock.mp4'))),
+  band: digest(readFileSync(join(root, 'band.png'))),
   base: hashFiles(join(root, 'base')),
 };
 const common = {
@@ -135,8 +137,40 @@ for (const item of cases.filter(c => !filter.length || filter.includes(c.id))) {
           check(observed.reduce((a, v) => a + v.samples, 0) === item.assertions.completeSamples, 'incomplete');
       }
     } else if (r === 'R05') {
-      const normal = read(windowRun('clean'), 'video');
+      const clean = windowRun('clean');
+      const normal = read(clean, 'video');
+      if (p.width || id === 'R05-VID') {
+        const subtitles = await checkSubtitles(root, clean, normal);
+        save(join(clean, 'subtitles.json'), subtitles);
+        errors.push(...subtitles.errors);
+      }
       errors.push(...checkVideo(item, normal));
+      if (id === 'R05-VID' || (p.selected && p.width < 500)) {
+        const preview = read(clean, 'preview');
+        check(
+          preview.source &&
+            preview.rect[2] > normal[0].player[2] &&
+            preview.size.join(',') === '640,360' &&
+            preview.controls &&
+            preview.buttons[0].hits[0] === true &&
+            preview.time > 0 &&
+            preview.paused,
+          'preview playback',
+        );
+      }
+      if (id === 'R05-VID') {
+        const card = read(windowRun('export', name, { exportCard: true }), 'export');
+        check(
+          card.size.join(',') === '640,360' &&
+            card.fit === 'contain' &&
+            card.duration === 15 &&
+            card.paused &&
+            card.time >= 0.3 &&
+            card.events.length === 2 &&
+            JSON.stringify(card.rect) === JSON.stringify(card.box),
+          'edit playback',
+        );
+      }
       observed.push(normal);
       if (control) {
         const fault = read(windowRun('fault', name, { inject: true }), 'video'),
