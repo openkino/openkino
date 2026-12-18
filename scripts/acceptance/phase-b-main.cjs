@@ -242,9 +242,11 @@ module.exports = async ({ root, name, test, dump }) => {
     if (['plain', 'edited'].includes(v)) return [];
     return [a];
   };
-  const cfg = async (command, record = true) => {
+  const cfg = async (command, record = true, expected) => {
     api.safeUserCommand(command);
-    const out = await store.dispatch(command, projectId);
+    if (expected?.projectId && expected.projectId !== projectId) throw Error('project');
+    if (expected && api.verifyTextSelection) await api.verifyTextSelection(project(), command, status);
+    const out = await store.dispatch(command, projectId, expected?.revision);
     if (record && command.type !== 'set_viewport') o.writes.push({ command, at: Date.now() });
     return out;
   };
@@ -320,7 +322,9 @@ module.exports = async ({ root, name, test, dump }) => {
   if (p.scenario === 'UNDO') await cfg({ type: 'delete_nodes', ids: [a] }, false);
   if (id === 'R09-QUEUE') {
     hold = true;
-    const handle = await request('stage', { draft: make([a]) });
+    const handle = await request('stage', {
+      draft: make([a], v.toLowerCase().includes('steer') ? [] : files.slice(0, 2)),
+    });
     void request('send', { handle }).catch(e => o.events.push({ error: e.message }));
     for (let i = 0; i < 120 && !release; i++) await new Promise(r => setTimeout(r, 20));
     if (!release) throw Error('No running session');
@@ -332,7 +336,7 @@ module.exports = async ({ root, name, test, dump }) => {
   };
   const command = async (kind, ...args) => {
     if (kind === 'load') return project();
-    if (kind === 'dispatch') return cfg(args[0]);
+    if (kind === 'dispatch') return cfg(args[0], true, args[1]);
     if (kind === 'status') return status(args[0]);
     if (kind === 'generate') {
       const node = project().nodes.find(n => n.id === args[0]);
@@ -412,6 +416,10 @@ module.exports = async ({ root, name, test, dump }) => {
     second,
     setAccount: x => (account = x),
     setChat: x => (selected = x),
+    switchProject: away => {
+      projectId = away ? second : primary;
+      selected = away ? foreign : chatId;
+    },
     setReady: b => (ready = b),
     deny: () => (denied = true),
     release: () => {

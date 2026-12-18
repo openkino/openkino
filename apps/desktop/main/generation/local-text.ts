@@ -207,8 +207,8 @@ export async function runLocalText(cli: LocalTextCli, request: LocalTextRequest)
 
 export const readLocalTextResult = readCodexTextResult;
 
-export async function localTextStatus(cli: Exclude<LocalTextCli, 'codex'>) {
-  const executable = await discoverExecutable(HEADLESS[cli].executable);
+export async function localTextStatus(cli: LocalTextCli) {
+  const executable = await discoverExecutable(cli === 'codex' ? 'codex' : HEADLESS[cli].executable);
   return executable
     ? { available: true, detail: hostMessage('localCli.textDetected', { cli: LABEL[cli] }) }
     : { available: false, detail: hostMessage('localCli.notFound', { cli: LABEL[cli] }) };

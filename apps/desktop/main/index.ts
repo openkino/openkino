@@ -145,7 +145,8 @@ import { CANVAS_TEXT_MAX_BYTES } from '../../../packages/shared/domain/canvas-te
 import { videoPaymentApproval, type PaymentApproval } from '../../../packages/shared/ipc/payment-approval';
 import type { CanvasVideoPlan } from '../../../packages/shared/domain/canvas-generation-plan';
 import { defaultCanvasGrant, type CanvasAgentGrant } from '../../../packages/shared/domain/canvas-agent';
-import { safeUserCommand } from './app/renderer-commands';
+import { localTextStatus } from './generation/local-text';
+import { safeUserCommand, verifyTextGeneration, verifyTextSelection } from './app/renderer-commands';
 import { assertMockProviderAvailable } from '../../../packages/shared/models/mock-provider';
 import type { CanvasToolSession } from '../../../packages/shared/domain/canvas-tool-runtime';
 import { assertCanvasAddToGroupCommand, assertCanvasUnstackCommand } from './canvas/canvas-node-lifecycle';
@@ -4844,6 +4845,8 @@ async function initialize(): Promise<void> {
       },
     ) => {
       safeUserCommand(command);
+      if (command.type === 'patch_node' && command.patch.config && expected?.projectId === store.currentId)
+        await verifyTextSelection(store.current, command, localTextStatus);
       if (
         expected &&
         (expected.projectId !== store.currentId ||
@@ -5403,6 +5406,12 @@ async function initialize(): Promise<void> {
       if (node?.config) assertPromptProviderSupport(node.config.provider, node.promptDocument, node.config.model);
       return node;
     });
+    if (node?.kind === 'text') {
+      await verifyTextGeneration(store.current, node, localTextStatus);
+      requireProject(projectId);
+      if (node.config?.provider !== 'mock' && generationFingerprint(store.current, id) !== expectedFingerprint)
+        throw Error('TEXT_ADMISSION_changed');
+    }
     if (!node?.config || node.config.provider === 'mock' || allowPaid !== true) return jobs.generate(id);
     checkGenerationPreflight(() => {
       if (pendingGenerations.has(id)) throw new Error('此节点正在提交生成请求，请核对原任务；本次未重复提交。');
@@ -5690,7 +5699,11 @@ async function initialize(): Promise<void> {
     }
     return next;
   });
-  register('localCliMediaStatus', (cli: unknown) => localCliMediaStatus(cli));
+  register('localCliMediaStatus', (cli: unknown, target?: unknown) =>
+    target === 'text' && (cli === 'codex' || cli === 'antigravity' || cli === 'claude')
+      ? localTextStatus(cli)
+      : localCliMediaStatus(cli),
+  );
   register('exportAssets', async (ids: string[], projectId?: string) => {
     requireProject(projectId);
     if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string'))

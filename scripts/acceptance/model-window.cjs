@@ -19,6 +19,10 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
     if (p.provider) {
       if (p.provider === '旧模拟') await bench.guards();
       await key('Escape', 27);
+      bench.switchProject(true);
+      await reopen(false);
+      await take('otherProject');
+      bench.switchProject(false);
       await reopen();
       await press(pick);
       await take('return');
@@ -36,9 +40,6 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
       await take('decided');
     }
     if (p.decision) {
-      await reopen();
-      await press(pick);
-      await take('return');
       if (id === 'R03-OK') {
         await bench.change({ type: 'undo' });
         await run('mock.refresh()');
@@ -47,6 +48,9 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
         await run('mock.refresh()');
         await take('redo');
       }
+      await reopen();
+      await press(pick);
+      await take('return');
       return;
     }
   } else {

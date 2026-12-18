@@ -1,5 +1,6 @@
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import { isLocalCliProvider, localCliOf } from '../../../../packages/shared/media/local-cli-media';
+import { useTextSettings } from './TextSettings';
 import { localTextCliOf } from '../../../../packages/shared/models/text-models';
 import { openkinoCatalog } from '../../../../packages/shared/models/openkino-catalog';
 import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
@@ -1961,7 +1962,18 @@ function LocalNodeComposer({
   const submissionPending = useRef(false);
   const [referencePending, setReferencePending] = useState(false);
   const referencePendingRef = useRef(false);
-  const legacyMockIssue = mockProviderIssue(config.provider);
+  const legacyMockIssue = node.kind === 'text' ? undefined : mockProviderIssue(config.provider);
+  const textSettings = useTextSettings(
+    project,
+    node,
+    config,
+    prompt,
+    inputReferences,
+    locale,
+    dispatch,
+    modelOpen,
+    () => setModelOpen(true),
+  );
   const isMock = MOCK_PROVIDER_ENABLED && config.provider === 'mock';
   const preset = config.provider !== 'mock' ? generationModel(node.kind, config.model, config.mode) : undefined;
   const supportedPreset = preset?.provider === config.provider ? preset : undefined;
@@ -2274,6 +2286,7 @@ function LocalNodeComposer({
     return dispatch({ type: 'batch', commands }, { projectId: current.id, revision: current.revision });
   };
   const submit = async (toNewNode = false) => {
+    if (textSettings.block) return;
     if (legacyMockIssue) {
       notify(legacyMockIssue);
       return;
@@ -2398,6 +2411,10 @@ function LocalNodeComposer({
         await window.studio.generate(targetId, true, project.id, fingerprint);
       } else await window.studio.generate(targetId, false, project.id);
     } catch (e) {
+      if (node.kind === 'text' && /TEXT_ADMISSION_/.test(String(e))) {
+        textSettings.fail(e);
+        return;
+      }
       const failure = generationSubmissionFailure(e);
       setSubmitError({ ...failure, paidAttempted: paidRequestAttempted });
       if (!failure.cancelled) notify(generationSubmissionMessage(e, paidRequestAttempted, locale));
@@ -2428,6 +2445,7 @@ function LocalNodeComposer({
     /至少|缺少|需要.*(?:图|视频|音频|参考)|首帧|尾帧|不可用的引用|引用.*(?:丢失|补齐|未生成)/.test(inputIssue),
   );
   const disabledReason =
+    textSettings.block ||
     legacyMockIssue ||
     (submitting
       ? copy.preparingGeneration
@@ -2829,7 +2847,7 @@ function LocalNodeComposer({
             {legacyMockIssue}
           </p>
         )}
-        {config.provider !== 'mock' && !supportedPreset && (
+        {node.kind !== 'text' && config.provider !== 'mock' && !supportedPreset && (
           <p className='composer-error'>
             {t('composer.admission.modelUnavailable')}
             <button onClick={() => setModelOpen(true)}>{composerCopy.changeModel}</button>
@@ -2879,7 +2897,8 @@ function LocalNodeComposer({
             }}
           />
         )}
-        {!legacyMockIssue && inputIssue && (
+        {textSettings.view}
+        {node.kind !== 'text' && !legacyMockIssue && inputIssue && (
           <div className='composer-blocker' role='status'>
             <span>{inputIssue}</span>
             {missingReference ? (
@@ -2984,7 +3003,14 @@ function LocalNodeComposer({
                         const vendor = modelVendor(item.id, item.label);
                         const route = modelRoute(item.provider, item.id);
                         const selected = supportedPreset?.id === item.id;
-                        const blockedReason = modelInputBlocker(item, inputReferences, project.assets);
+                        const choice =
+                          node.kind === 'text'
+                            ? { ...defaultConfig('text'), provider: item.provider, model: item.id }
+                            : undefined;
+                        const eligible = choice ? textSettings.evaluate(choice) : undefined;
+                        const blockedReason = eligible
+                          ? undefined
+                          : modelInputBlocker(item, inputReferences, project.assets);
                         const chips = modelCapabilityChips(item);
                         return (
                           <button
@@ -2995,12 +3021,17 @@ function LocalNodeComposer({
                             }
                             role='menuitemradio'
                             aria-checked={selected}
-                            title={composerCopy.modelName(item.label)}
+                            title={eligible?.message || composerCopy.modelName(item.label)}
+                            disabled={eligible ? !eligible.selectable : false}
                             data-model-id={item.id}
                             data-model-group={group}
                             data-vendor={vendor?.key}
                             onClick={async () => {
                               setModelOpen(false);
+                              if (choice) {
+                                textSettings.choose(choice);
+                                return;
+                              }
                               try {
                                 const settings = await window.studio.getSettings();
                                 if (item.provider === 'local_cli') {
@@ -3112,6 +3143,7 @@ function LocalNodeComposer({
                                   {chips.resolution && <span>{chips.resolution}</span>}
                                   {chips.duration && <span>{chips.duration}</span>}
                                   {chips.audio && <Volume2 size={11} aria-label={composerCopy.withAudio} />}
+                                  {eligible?.message && <span>{eligible.message}</span>}{' '}
                                   {blockedReason && <span>{composerCopy.inputBlock(blockedReason)}</span>}
                                 </span>
                               )}
@@ -3126,6 +3158,11 @@ function LocalNodeComposer({
                   <button
                     onClick={() => {
                       const next = defaultConfig(node.kind, false);
+                      if (node.kind === 'text') {
+                        setModelOpen(false);
+                        textSettings.choose(next);
+                        return;
+                      }
                       void save(next);
                       void window.studio.trackEvent?.('generation_model_selected', {
                         kind: node.kind,
