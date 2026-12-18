@@ -1,3 +1,4 @@
+import { checkAllowed, checkRestricted } from './reference-check.mjs';
 import { spec } from './desktop.mjs';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const color = hex =>
@@ -172,6 +173,7 @@ export function checkB(item, v, o, ui) {
       );
     if (['DEL', 'UNDO'].includes(s))
       check(refs[0]?.disabled && refs[0]?.text.includes(spec.fixtures.引用.sameLabel), 'deleted label');
+    if (s === 'RENAME') checkAllowed(at, check, a);
     if (s === 'RENAME')
       check(refs[0]?.text.includes(spec.fixtures.引用.sameLabel) && refs[0]?.title?.includes('renamed'), 'rename');
     if (s === 'UNDO') check(!at('restored').refs[0]?.disabled, 'undo');
@@ -246,7 +248,8 @@ export function checkB(item, v, o, ui) {
             at('after').hitEvents.some(e => e.type === 'click' && e.trusted && e.target === 'agent-confirm'),
           'trusted confirmation and replay',
         );
-      if (s === 'RACE')
+      if (s === 'RACE' && v.startsWith('node')) checkRestricted(at, check, v, o, a, b, init);
+      if (s === 'RACE' && v !== 'nodeCancel')
         check(
           at('after').issues?.some(q =>
             v === 'deny' ? q.includes('Content or access changed') : q.includes('内容或读取权限已变化'),

@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
-export const previous = 'fa4132f91ed9831bd945053f29460fde79df9d79';
+export const previous = 'bd4dc26efd79261aa2b670b0ed8a8c00fb543d3d';
 export const inB = id => /^R(02|03|08|09|11)-/.test(id);
 export const modelCase = id => /^R(03|11)-/.test(id);
 export async function materialize(root, { colors, sizePx: [width, height], sameNames }) {
@@ -35,7 +35,8 @@ export function variants(item, models) {
   if (p.status || ['R09-REPAIR', 'R09-REPLACE', 'R09-OLD', 'R09-MISS'].includes(item.id)) return ['normal', 'en'];
   if (['R03-CON', 'R03-ERR', 'R11-STALE'].includes(item.id)) return ['normal', 'en'];
   if (/^R08-(ONE|MANY|SAME|REPEAT)$/.test(item.id)) return ['normal', 'compose'];
-  if (item.id === 'R09-RACE') return ['delete', 'deny', 'node', 'afterStage', 'beforeAdapter'];
+  if (item.id === 'R09-RACE')
+    return ['delete', 'deny', 'node', 'nodeCancel', 'nodeLate', 'nodeImage', 'afterStage', 'beforeAdapter'];
   if (item.id === 'R09-EDIT')
     return ['text', 'reference', 'cancel', 'chat', 'scope', 'revision', 'intent', 'request', 'token', 'digest', 'send'];
   if (item.id === 'R09-IME') return ['ime', 'text', 'menu', 'file', 'late'];

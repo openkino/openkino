@@ -56,6 +56,20 @@ module.exports = async ({ root, name, test, dump }) => {
     const project = structuredClone(base);
     project.viewport = { x: 0, y: 0, zoom: 1 };
     project.nodes = [node(a, model ? -1000 : 125), node(b, model ? -1600 : 650)];
+    if (v === 'nodeImage') {
+      project.assets.private = {
+        id: 'private',
+        kind: 'image',
+        name: 'private-fixture.png',
+        path: 'private-fixture.png',
+        source: 'import',
+        width: 64,
+        height: 64,
+        createdAt: new Date().toISOString(),
+        url: 'data:image/png;base64,' + files[0].data,
+      };
+      project.nodes[0] = { ...createNode('image', 125, 105), id: a, title: refs.sameLabel, assetId: 'private' };
+    }
     if (model) {
       const target = node('target', 310);
       const initial = p.cli && !p.media.includes('图片') ? LOCAL_TEXT_MODELS.find(m => m.id !== chosen.id) : chosen;
@@ -97,6 +111,7 @@ module.exports = async ({ root, name, test, dump }) => {
   const second = (await store.create('demo')).id;
   let account = 'sample',
     denied = false,
+    delayAccess = false,
     ready = id !== 'R03-ERR',
     hub,
     chats,
@@ -300,6 +315,11 @@ module.exports = async ({ root, name, test, dump }) => {
       attachments: saved.map(({ path, mimeType, name }) => ({ path, name, mimeType })),
     });
   };
+  if (v === 'nodeLate') {
+    selected = other;
+    await legacy(0, [], [a]);
+    selected = chatId;
+  }
   if (id === 'R02-LAZY') {
     for (let i = 0; i < p.count; i++) await legacy(i, [files[i % 2]], []);
   } else if (id === 'R08-LEGACY' || id === 'R08-TEXT' || id === 'R09-OLD') {
@@ -413,11 +433,21 @@ module.exports = async ({ root, name, test, dump }) => {
       if (req.intent === 'review') lastReview = req;
       if (req.intent === 'send' || req.intent === 'confirm') lastSend = req;
       const result = await hub.invoke(req);
+      if (req.intent === 'referenceAccess') {
+        rec.denied = result?.denied;
+        rec.version = result?.revision;
+        if (delayAccess) {
+          delayAccess = false;
+          rec.delayed = true;
+          await new Promise(r => setTimeout(r, 1500));
+        }
+        rec.completed = Date.now();
+      }
       if (req.intent === 'confirm' && v === 'afterStage') denied = true;
       if (req.method === 'listChats') {
         const chat = result.find(c => c.sessionId === selected);
         rec.paths = chat.messages.some(m => m.attachments?.some(f => f.path));
-        return [chat];
+        return v === 'nodeLate' ? [chat, result.find(c => c.sessionId === other)] : [chat];
       }
       if (req.intent === 'review') {
         lastReview = { req, result };
@@ -475,6 +505,8 @@ module.exports = async ({ root, name, test, dump }) => {
     },
     setReady: b => (ready = b),
     deny: () => (denied = true),
+    allow: () => (denied = false),
+    delayAccess: () => (delayAccess = true),
     release: () => {
       hold = false;
       release?.();

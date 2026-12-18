@@ -1,5 +1,6 @@
 /* global q,center */
-module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take, file, open, reopen, exists }) => {
+module.exports = async ctx => {
+  const { test, bench, c, press, keyboard, run, wait, key, take, file, open, reopen, exists } = ctx;
   const {
     params: { scenario: s },
     variant: v,
@@ -88,12 +89,7 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
     await take('unconfirmed');
   } else {
     if (v === 'deny' || v === 'delete') await bench.corrupt(v);
-    if (v === 'node') {
-      bench.deny();
-      await bench.change({ type: 'patch_node', id: test.refs.nodeIds[0], patch: { title: 'Restricted live title' } });
-      await run('mock.refresh()');
-      await take('revoked');
-    }
+    if (v.startsWith('node')) await require('./reference-window.cjs').revoke(ctx);
     if (s === 'DOUBLE') {
       if (await exists(ok)) {
         const [x, y] = await run(s => center(q(s)), ok);
@@ -111,7 +107,7 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
       await wait(400);
       bench.o.replayed = await bench.attempt(() => bench.replay());
     } else if (s === 'REOPEN') await keyboard(ok);
-    else await press(ok);
+    else await press(v === 'nodeCancel' ? cancel : ok);
     if (s === 'QUEUE') {
       await take('during');
       if (v === 'changedQueue') bench.deny();
@@ -121,4 +117,5 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
   }
   await wait(340);
   await take('after');
+  if (v.startsWith('node')) await require('./reference-window.cjs').after(ctx);
 };

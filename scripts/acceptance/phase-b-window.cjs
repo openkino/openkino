@@ -133,6 +133,9 @@ module.exports = async ctx => {
         hitEvents: window.observed.splice(0),
       };
     }, tag);
+    if ((id === 'R09-RACE' && v.startsWith('node')) || id === 'R08-RENAME' || (id === 'R09-REF' && v === 'denied')) {
+      row.agentView = await require('./reference-window.cjs').observe(ctx, tag);
+    }
     if (shot) {
       const frame = await png(tag);
       row.detail = await require('./visibility.cjs').inspect(ctx, tag, frame);
@@ -242,6 +245,7 @@ module.exports = async ctx => {
     }
     if (p.scenario === 'LEGACY') await reopen();
     await take('references');
+    if (id === 'R08-RENAME') await require('./reference-window.cjs').interact(tools, true);
     if (p.scenario === 'UNDO') {
       await bench.change({ type: 'undo' });
       await run('mock.refresh()');
