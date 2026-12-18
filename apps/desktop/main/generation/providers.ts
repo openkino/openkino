@@ -2620,8 +2620,10 @@ export class GenerationService {
             }
           }
         }
+        // A reserved batch slot may have become locked while its job ran.
+        // Keep the downloaded asset in history and expose the failed write-back.
         return finishTask(
-          task.kind === 'text' || (job.agentOrigin !== undefined && !resultNodeIds.length)
+          task.kind === 'text' || ((job.agentOrigin !== undefined || task.batchSlot) && !resultNodeIds.length)
             ? 'VERSION_CONFLICT'
             : undefined,
         );
