@@ -1,5 +1,6 @@
 import type {
   AgentDraft,
+  DraftRoute,
   SubmissionRequest,
   SubmissionHandle,
   SubmissionResult,
@@ -34,7 +35,7 @@ export function handoffDocument(request: Pick<AgentDraft, 'text' | 'references'>
 }
 
 /** A queue entry always carries the original editor document. Edits stage a new request. */
-export type PendingAgentSend = AgentDraft & { handle: SubmissionHandle; queued?: boolean };
+export type PendingAgentSend = AgentDraft & { handle: SubmissionHandle; queued?: boolean; route?: DraftRoute };
 export class AgentOutbox {
   constructor(
     private readonly projectId: string,
@@ -54,10 +55,11 @@ export class AgentOutbox {
     return { ...draft, handle };
   }
 
-  private request(handle: SubmissionHandle, intent: 'send' | 'steer' | 'status' | 'discard') {
+  private request(handle: SubmissionHandle, intent: 'send' | 'steer' | 'status' | 'discard', route?: DraftRoute) {
     return this.invoke({
       method: 'submission',
       intent,
+      route,
       projectId: this.projectId,
       chatId: this.chatId,
       handle,
@@ -92,7 +94,7 @@ export class AgentOutbox {
     if (intent === 'steer' && item.attachments?.length) return 'queued';
     const key = this.prefix + item.id;
     if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(item.handle));
-    const result = await this.request(item.handle, intent);
+    const result = await this.request(item.handle, intent, item.route);
     if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
     if (result !== 'accepted' && result !== 'queued')
       throw Error('Unconfirmed request. Check chat history before sending.');

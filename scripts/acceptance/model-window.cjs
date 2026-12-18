@@ -19,10 +19,10 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
     if (p.provider) {
       if (p.provider === '旧模拟') await bench.guards();
       await key('Escape', 27);
-      bench.switchProject(true);
+      await bench.switchProject(true);
       await reopen(false);
       await take('otherProject');
-      bench.switchProject(false);
+      await bench.switchProject(false);
       await reopen();
       await press(pick);
       await take('return');

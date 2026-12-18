@@ -1,4 +1,4 @@
-import { appendFile, realpath, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { open, appendFile, realpath, mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import type {
@@ -204,15 +204,34 @@ export class ChatStore {
       'attachments',
     );
     if ((await realpath(dir)) !== canonical) throw Error('Unavailable chat attachments');
-    return await Promise.all(
-      attachments.map(async attachment => {
+    const saved: (AgentAttachment & { path: string })[] = [];
+    const created: { fileDir: string; path: string }[] = [];
+    try {
+      for (const attachment of attachments) {
         const fileDir = join(canonical, randomUUID());
         await mkdir(fileDir, { mode: 0o700 });
         const path = join(fileDir, basename(attachment.name));
-        await writeFile(path, Buffer.from(attachment.data, 'base64'), { mode: 0o600, flag: 'wx' });
-        return { ...attachment, path };
-      }),
-    );
+        const entry = { fileDir, path: '' };
+        created.push(entry);
+        if ((await realpath(fileDir)) !== fileDir) throw Error('Unavailable chat attachments');
+        const handle = await open(path, 'wx', 0o600);
+        entry.path = path;
+        try {
+          await handle.writeFile(Buffer.from(attachment.data, 'base64'));
+        } finally {
+          await handle.close();
+        }
+        saved.push({ ...attachment, path });
+      }
+      return saved;
+    } catch (error) {
+      for (const { fileDir, path } of created) {
+        if ((await realpath(fileDir).catch(() => undefined)) !== fileDir) continue;
+        if (path) await rm(path, { force: true }).catch(() => undefined);
+        await rmdir(fileDir).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private metaPath(projectId: string, chatId: string) {

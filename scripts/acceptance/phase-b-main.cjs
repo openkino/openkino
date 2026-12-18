@@ -114,8 +114,17 @@ module.exports = async ({ root, name, test, dump }) => {
               : null,
         })),
       }));
+    const root = path.join(dir, 'agent', 'projects', projectId, 'chats', selected, 'attachments');
+    const attachmentFiles = fs.existsSync(root)
+      ? fs.readdirSync(root).flatMap(n => {
+          const sub = path.join(root, n);
+          if (!fs.lstatSync(sub).isDirectory()) return [];
+          return fs.readdirSync(sub).map(key => [n, key]);
+        })
+      : [];
     const record = {
       tag,
+      attachmentFiles,
       at: Date.now(),
       projectId,
       chatId: selected,
@@ -315,6 +324,7 @@ module.exports = async ({ root, name, test, dump }) => {
     await store.flush();
     store = new ProjectStore(dir);
     await store.initialize('demo');
+    await store.select(projectId);
     start();
     return snap('reopened');
   };
@@ -357,6 +367,13 @@ module.exports = async ({ root, name, test, dump }) => {
       request: req.draft?.id ?? req.handle?.id,
       chat: req.chatId,
       file: req.attachmentId,
+      route: req.route,
+      revision: req.revision ?? req.draft?.revision,
+      digest: req.handle?.digest,
+      origin: req.draft?.origin?.messageId,
+      files: req.draft?.attachments?.map(f => [f.name, f.mimeType, hash(bytes(f))]),
+      references: req.draft?.references?.map(r => r.nodeId),
+      text: req.draft?.text,
     };
     o.ipc.push(rec);
     try {
@@ -371,7 +388,10 @@ module.exports = async ({ root, name, test, dump }) => {
         rec.paths = chat.messages.some(m => m.attachments?.some(f => f.path));
         return [chat];
       }
-      if (req.intent === 'review') lastReview = { req, result };
+      if (req.intent === 'review') {
+        lastReview = { req, result };
+        rec.digest = result?.handle.digest;
+      }
       rec.receipt = result?.digest ?? (typeof result === 'string' ? result : result?.status);
       if (result?.data) rec.hash = hash(bytes(result));
       return result;
@@ -416,9 +436,11 @@ module.exports = async ({ root, name, test, dump }) => {
     second,
     setAccount: x => (account = x),
     setChat: x => (selected = x),
-    switchProject: away => {
+    switchProject: async away => {
       projectId = away ? second : primary;
       selected = away ? foreign : chatId;
+      await store.select(projectId);
+      await snap(away ? 'away' : 'back');
     },
     setReady: b => (ready = b),
     deny: () => (denied = true),
@@ -428,7 +450,7 @@ module.exports = async ({ root, name, test, dump }) => {
     },
     change: cmd => cfg(cmd, false),
     replay: () => invoke(lastSend),
-    stale: async mode => {
+    stale: async (mode, call = invoke) => {
       if (!lastReview?.result) return;
       const { req, result } = lastReview;
       const payload = {
@@ -444,7 +466,10 @@ module.exports = async ({ root, name, test, dump }) => {
       if (mode === 'revision') payload.revision++;
       if (mode === 'intent') payload.route = 'steer';
       if (mode === 'request') payload.handle = { ...result.handle, id: randomUUID() };
-      o.stale = await attempt(() => invoke(payload));
+      if (mode === 'digest') payload.handle = { ...payload.handle, digest: 'bad' };
+      if (mode === 'token') payload.token = randomUUID();
+      if (mode === 'send') payload.intent = 'send';
+      o.stale = await attempt(() => call(payload));
     },
     filePath: i => {
       const f = files[i],

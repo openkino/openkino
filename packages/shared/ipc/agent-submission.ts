@@ -54,7 +54,7 @@ export type SubmissionRequest = { method: 'submission'; projectId: string; chatI
   | ({ intent: 'preview'; thumbnail?: boolean } & AttachmentKey)
   | { intent: 'review'; draft: AgentDraft; route: DraftRoute }
   | ({ intent: 'confirm' } & ReviewTicket)
-  | { intent: 'send' | 'steer' | 'status' | 'discard'; handle: SubmissionHandle }
+  | { intent: 'send' | 'steer' | 'status' | 'discard'; handle: SubmissionHandle; route?: DraftRoute }
 );
 export type SubmissionResult =
   | SubmissionHandle

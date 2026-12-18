@@ -271,7 +271,7 @@ export function useAgentChatIpcRuntime(
         };
         // Serialize admission only. A slow file must not let a later send overtake it.
         const prepared = staging.current.then(() =>
-          approved ? { ...approved.draft, handle: approved.handle } : outbox.stage(data),
+          approved ? { ...approved.draft, handle: approved.handle, route: approved.route } : outbox.stage(data),
         );
         staging.current = prepared.then(
           () => undefined,
@@ -286,6 +286,7 @@ export function useAgentChatIpcRuntime(
           if (
             !mounted.current ||
             (approved.route === 'send' && queued) ||
+            (approved.route === 'queue' && !queued) ||
             (approved.route === 'steer' && (!busy.current || steering.current))
           ) {
             await outbox.discard(item);

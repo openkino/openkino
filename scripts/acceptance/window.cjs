@@ -5,15 +5,26 @@ const fs = require('node:fs'),
 const { root, name, dir, test } = JSON.parse(process.env.CASE);
 app.dock?.hide();
 app.setPath('sessionData', app.getPath('userData'));
+const blocked = [];
 app.on('session-created', s =>
-  s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file:|blob:|data:|about:)/.test(d.url) })),
+  s.webRequest.onBeforeRequest((d, cb) => {
+    const cancel = !/^(file:|blob:|data:|about:)/.test(d.url);
+    if (cancel) blocked.push({ method: d.method, at: Date.now() });
+    cb({ cancel });
+  }),
 );
+if (test.phaseB)
+  globalThis.fetch = async () => {
+    blocked.push({ method: 'fetch', at: Date.now() });
+    throw Error('Offline only');
+  };
 const wait = t => new Promise(r => setTimeout(r, t));
 const dump = (file, v) => fs.writeFileSync(path.join(dir, file), Buffer.isBuffer(v) ? v : JSON.stringify(v));
 const errors = [];
 
 async function runTest() {
   const bench = test.phaseB ? await require('./phase-b-main.cjs')({ root, name, dir, test, dump }) : null;
+  if (bench) bench.o.blocked = blocked;
   const [width, height] = test.viewport;
   const win = new BrowserWindow({
     show: false,

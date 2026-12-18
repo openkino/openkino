@@ -26,6 +26,9 @@ type FileSnapshot = {
 type Staged = Omit<AgentDraft, 'attachments' | 'references'> & {
   review?: ReviewTicket;
   confirmed?: boolean;
+  // History review and queued recovery have no disk side effects until delivery.
+  deferred?: AgentDraft['attachments'];
+  delivering?: boolean;
   route?: DraftRoute;
   scope: string;
   digest: string;
@@ -48,6 +51,7 @@ const unavailable = (name: string) => new Error(`Unavailable or changed: ${name}
 function stamp(file: FileSnapshot) {
   try {
     if (file.original && sourceStamp(file.original.path) !== file.original.stamp) throw unavailable(file.name);
+    if (!file.path) return '';
     const stat = lstatSync(file.path, { bigint: true });
     if (!stat.isFile() || !(stat.mode & 0o400n) || stat.nlink !== 1n || realpathSync(file.path) !== resolve(file.path))
       throw unavailable(`#${file.index + 1} ${file.name}`);
@@ -143,7 +147,9 @@ export class AgentSubmissions {
     await Promise.all(
       files.map(async file => {
         try {
-          if (realpathSync(dirname(file.path)) !== dirname(file.path)) return;
+          if (!file.path || realpathSync(dirname(file.path)) !== dirname(file.path)) return;
+          const stat = lstatSync(file.path);
+          if (!stat.isFile() || stat.nlink !== 1 || sha(await readFile(file.path)) !== file.digest) return;
           await rm(file.path, { force: true });
           await rmdir(dirname(file.path));
         } catch {
@@ -215,7 +221,9 @@ export class AgentSubmissions {
     }
     const refs = this.versions(projectId, unique);
     if ((await this.chats.state(projectId, chatId)).sessionId !== chatId) throw unavailable('chat');
-    const saved = await this.chats.saveAttachments(projectId, chatId, attachments);
+    const saved = route
+      ? attachments.map(f => ({ ...f, path: '' }))
+      : await this.chats.saveAttachments(projectId, chatId, attachments);
     const files = saved.map(({ name, mimeType, path, data }, index) => ({
       index,
       original: sources[index],
@@ -237,7 +245,11 @@ export class AgentSubmissions {
       origin: draft.origin,
       removed: draft.removed,
     };
-    const item = { ...value, digest: digest(value) };
+    const item: Staged = {
+      ...value,
+      digest: digest(value),
+      deferred: route ? structuredClone(attachments) : undefined,
+    };
     try {
       this.validate(item, projectId, chatId);
       if (this.pending.has(id)) throw unavailable('request');
@@ -266,7 +278,7 @@ export class AgentSubmissions {
       const handle = await this.stage(projectId, chatId, req.draft, req.route);
       const item = this.pending.get(handle.id)!;
       const ticket = { handle, route: req.route, revision: req.draft.revision!, token: randomUUID() };
-      item.review = ticket;
+      item.review = structuredClone(ticket);
       return ticket;
     }
     const { id, digest: signature } = req.handle;
@@ -298,7 +310,9 @@ export class AgentSubmissions {
         item &&
         item.scope === scope &&
         item.digest === signature &&
-        (await this.receipts.status(projectId, request)) === 'absent'
+        (await this.receipts.status(projectId, request)) === 'absent' &&
+        this.pending.get(id) === item &&
+        !item.delivering
       ) {
         this.pending.delete(id);
         await this.release(item.files);
@@ -316,8 +330,20 @@ export class AgentSubmissions {
             const item = this.pending.get(id);
             if (!item || item.digest !== signature || item.scope !== scope) throw unavailable('draft');
             this.validate(item, projectId, chatId);
-            if (item.route && (!item.confirmed || (item.route === 'steer') !== (intent === 'steer')))
+            if (
+              item.route &&
+              (!item.confirmed || item.route !== req.route || (item.route === 'steer') !== (intent === 'steer'))
+            )
               throw unavailable('review');
+            item.delivering = true;
+            if (item.deferred) {
+              item.files.forEach(stamp);
+              const saved = await this.chats.saveAttachments(projectId, chatId, item.deferred);
+              saved.forEach(({ path }, i) =>
+                Object.assign(item.files[i], { path, attachmentId: basename(dirname(path)) }),
+              );
+              delete item.deferred;
+            }
             const stamps = item.files.map(stamp);
             const attachments = await Promise.all(
               item.files.map(async (file, i) => {
@@ -352,6 +378,8 @@ export class AgentSubmissions {
             this.pending.delete(id);
             return result;
           } catch (e) {
+            const staged = this.pending.get(id);
+            if (staged) staged.delivering = false;
             if (!handedOff) throw notCommitted(e);
             this.pending.delete(id);
             throw e;

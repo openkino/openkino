@@ -3138,7 +3138,11 @@ function LocalNodeComposer({
                                 {route && <em className='model-route'>{composerCopy.localRoute(route)}</em>}
                                 {selected && <Check size={13} />}
                               </span>
-                              {(chips.resolution || chips.duration || chips.audio || blockedReason) && (
+                              {(chips.resolution ||
+                                chips.duration ||
+                                chips.audio ||
+                                eligible?.message ||
+                                blockedReason) && (
                                 <span className='model-chips'>
                                   {chips.resolution && <span>{chips.resolution}</span>}
                                   {chips.duration && <span>{chips.duration}</span>}
@@ -3189,12 +3193,13 @@ function LocalNodeComposer({
                             : node.kind === 'video'
                               ? settings.videoModel
                               : settings.imageModel;
+                      if (node.kind === 'text') {
+                        textSettings.choose(configuredGeneration('text', { ...settings, provider: 'openkino' }));
+                        return;
+                      }
                       const configured = generationModel(node.kind, defaultModelId);
                       if (configured?.provider === 'local_cli') {
-                        const cli =
-                          node.kind === 'text'
-                            ? (localTextCliOf(configured.id) ?? 'codex')
-                            : (localCliOf(configured.id)?.cli ?? 'codex');
+                        const cli = localCliOf(configured.id)?.cli ?? 'codex';
                         const status = await window.studio.localCliMediaStatus(cli);
                         if (!status.available) {
                           notify(status.detail);

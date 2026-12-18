@@ -233,6 +233,7 @@ export function AgentComposer({
     if (ticket) void submission({ intent: 'discard', handle: ticket.handle }).catch(() => undefined);
   };
   const cancelReview = () => {
+    revision.current++;
     discard(ticketRef.current);
     ticketRef.current = undefined;
     setReview(undefined);
@@ -448,7 +449,6 @@ export function AgentComposer({
     )
       return;
     const { ticket, draft } = review;
-    ticketRef.current = undefined;
     pending.current = true;
     try {
       const handle = (await submission({ intent: 'confirm', ...ticket })) as SubmissionHandle;
@@ -456,6 +456,7 @@ export function AgentComposer({
         discard(ticket);
         return;
       }
+      ticketRef.current = undefined;
       setReview(undefined);
       const task = actions.send(draft.text, draft.attachments, draft.references, draft.draft, {
         draft,
@@ -477,6 +478,7 @@ export function AgentComposer({
         }
       }
     } catch (e) {
+      ticketRef.current = undefined;
       discard(ticket);
       setReview(undefined);
       if (alive.current) failReview(e);
@@ -498,16 +500,18 @@ export function AgentComposer({
   const changeReference = (old: string, next?: string) => {
     const node = project.nodes.find(n => n.id === next);
     setDocument(doc =>
-      normalizePromptDocument({
-        ...doc,
-        parts: doc.parts.flatMap(part =>
-          part.type === 'reference' && part.sourceNodeId === old
-            ? node
-              ? [{ ...part, sourceNodeId: node.id, edgeId: node.id, label: node.title }]
-              : []
-            : [part],
-        ),
-      }),
+      node && recovery?.separate.some(q => q.nodeId === old)
+        ? appendDocument(doc, handoffDocument({ text: '', references: [{ nodeId: node.id }] }, project))
+        : normalizePromptDocument({
+            ...doc,
+            parts: doc.parts.flatMap(part =>
+              part.type === 'reference' && part.sourceNodeId === old
+                ? node
+                  ? [{ ...part, sourceNodeId: node.id, edgeId: node.id, label: node.title }]
+                  : []
+                : [part],
+            ),
+          }),
     );
     setRecovery(
       r =>
@@ -698,7 +702,7 @@ export function AgentComposer({
         )}
         {attachments.length > 0 && (
           <div className='openkino-agent-attachments'>
-            {attachments.map(file => (
+            {attachments.map((file, index) => (
               <AttachmentCard key={file.id} card={file}>
                 {recovery && (
                   <label className='agent-replace'>
@@ -712,7 +716,7 @@ export function AgentComposer({
                         const replacement = await readAttachment(selected);
                         setAttachments(current => current.map(f => (f.id === file.id ? replacement : f)));
                         setIssue('');
-                        setRecovery(r => r && { ...r, removed: [...r.removed, file.name] });
+                        setRecovery(r => r && { ...r, removed: [...r.removed, index + 1 + '. ' + file.name] });
                       }}
                     />
                   </label>
@@ -724,7 +728,7 @@ export function AgentComposer({
                   onClick={() => {
                     setAttachments(current => current.filter(item => item.id !== file.id));
                     setIssue('');
-                    setRecovery(r => r && { ...r, removed: [...r.removed, file.name] });
+                    setRecovery(r => r && { ...r, removed: [...r.removed, index + 1 + '. ' + file.name] });
                   }}
                 >
                   <X aria-hidden='true' />

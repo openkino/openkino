@@ -30,6 +30,8 @@ export function checkB(item, v, o, ui) {
   const first = o.hashes.slice(0, 2);
   const pathFree = !o.ipc.some(q => q.paths);
   check(ui.length && end.tag === 'final', 'observations');
+  check(o.blocked?.length === 0 && !o.ipc.some(x => /upload|billing|charge/i.test(x.method)), 'external request');
+  check(pathFree, 'paths exposed');
   if (id.startsWith('R02-')) {
     check(pathFree, 'paths exposed');
     if (p.method) {
@@ -171,6 +173,11 @@ export function checkB(item, v, o, ui) {
       'early send',
     );
     check(delivered.length === accepted, 'accepted count');
+    const staged = o.snapshots.find(q => q.tag === 'review');
+    if (staged) check(same(init.attachmentFiles, staged.attachmentFiles), 'premature attachment copy');
+    if (!accepted && !['chat'].includes(v) && s !== 'RACE')
+      check(same(init.attachmentFiles, end.attachmentFiles), 'orphan attachment');
+    if (s === 'RACE') check(end.attachmentFiles.length === init.attachmentFiles.length, 'failed delivery cleanup');
     if (s === 'IME' || s === 'SCOPE') {
       check(
         !draft.mentions?.length &&
@@ -212,7 +219,22 @@ export function checkB(item, v, o, ui) {
           !at('edited').review && at('edited').text?.includes('changed') && at('edited').attachments?.length === 2,
           'cancel retained',
         );
-      if (s === 'EDIT') check(o.stale?.ok === false, 'stale receipt');
+      if (s === 'EDIT') check(o.stale?.ok === false && !!o.stale.error, 'stale receipt');
+      if (s === 'DOUBLE')
+        check(
+          o.replayed?.ok &&
+            o.replayed.result === 'accepted' &&
+            at('after').hitEvents.some(e => e.type === 'click' && e.trusted && e.target === 'agent-confirm'),
+          'trusted confirmation and replay',
+        );
+      if (s === 'RACE')
+        check(
+          at('after').issues?.some(q =>
+            v === 'deny' ? q.includes('Content or access changed') : q.includes('内容或读取权限已变化'),
+          ),
+          'localized error',
+        );
+      if (v === 'edited') check(review.review?.includes('revision'), 'edited preview');
       if (s === 'RACE')
         check(
           at('after').issues?.length > 0 &&
@@ -252,6 +274,35 @@ export function checkB(item, v, o, ui) {
           sent?.text.includes(s === 'OLD' ? 'old' : 'original') && o.ipc.some(q => q.intent === 'confirm'),
           'confirmed',
         );
+        const ticket = o.ipc.find(q => q.intent === 'review'),
+          confirmation = o.ipc.find(q => q.intent === 'confirm'),
+          submission = o.ipc.find(q => ['send', 'steer'].includes(q.intent));
+        const route = v === 'approvedQueue' ? 'queue' : v === 'approvedSteer' ? 'steer' : 'send';
+        check(
+          ticket?.origin === old.id &&
+            confirmation?.revision === ticket?.revision &&
+            [ticket, confirmation, submission].every(
+              x =>
+                x?.request === last?.clientRequestId && x?.route === route && x?.digest && x.digest === ticket.digest,
+            ),
+          'review binding',
+        );
+        const original = old.document
+          ? old.document.parts
+              .map(x => (x.type === 'text' ? x.text : x.label))
+              .join('')
+              .trim()
+          : old.parts[0].text;
+        check(
+          sent?.text.endsWith(original) &&
+            ticket?.text === original &&
+            last?.parts[0]?.text === original &&
+            same(ticket.files?.map(x => x[2]) ?? [], hashes) &&
+            sent?.images.every(x => x[0] === 'image/png') &&
+            same(end.messages.slice(0, init.messages.length), init.messages) &&
+            end.attachmentFiles.length === init.attachmentFiles.length + hashes.length,
+          'content and copies',
+        );
         if (v === 'approvedSteer') check(sent?.kind === '_session/steering', 'steered');
       }
     }
@@ -264,7 +315,7 @@ export function checkB(item, v, o, ui) {
       o.models.length >= 3 && ['claude', 'codex', 'antigravity'].every(cli => o.models.some(m => m.cli === cli)),
       'registered',
     );
-    check(end.model === seed.model && opened.agent === ui.at(-1).agent, 'agent changed');
+    check(end.model === seed.model && !!opened.agent && opened.agent === ui.at(-1).agent, 'agent changed');
     if (id.startsWith('R03-')) {
       check(!o.jobs.length, 'generated');
       check(o.writes.length === (item.assertions.writes ?? 0), 'implicit write');
@@ -275,6 +326,12 @@ export function checkB(item, v, o, ui) {
         );
       if (p.provider) {
         check(!opened.alert && same(end.target, start) && at('return').config, 'browse');
+        check(
+          o.snapshots.some(q => q.tag === 'away' && q.projectId !== seed.projectId) &&
+            end.projectId === seed.projectId &&
+            !at('otherProject').config,
+          'switch projects',
+        );
         check(
           o.models.every(m => opts.some(q => q.id === m.id)),
           'registered menu',
@@ -336,6 +393,8 @@ export function checkB(item, v, o, ui) {
           'job inputs',
         );
       if (s !== 'FIX') check(same(seed.edges, end.edges), 'preserve');
+      if (p.cli && !p.media.includes('图片'))
+        check(at('choice').panel?.text && at('choice').writes === 0, 'selection before save');
       if (s === 'STALE') check(o.status.some(x => !x.ready) && /不可用|刷新/.test(at('result').body), 'CLI recheck');
     }
   }

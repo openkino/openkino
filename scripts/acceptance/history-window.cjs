@@ -1,4 +1,4 @@
-/* global q */
+/* global q,center */
 module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take, file, open, reopen, exists }) => {
   const {
     params: { scenario: s },
@@ -39,6 +39,7 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
   await key('Enter', 13);
   await wait(300);
   await take('review');
+  await bench.snap('review');
   if (s === 'ENTER') {
     for (let i = 0; i < 5; i++)
       await c('Input.dispatchKeyEvent', {
@@ -51,6 +52,12 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
     await key('Enter', 13);
     await take('repeat');
   } else if (s === 'BACK' || s === 'EDIT') {
+    if (['scope', 'revision', 'intent', 'request', 'token', 'digest', 'send'].includes(v)) {
+      await bench.stale(v, payload => run(async p => window.bench.agent(p), payload));
+      await press(cancel);
+      await take('edited');
+      return;
+    }
     if (v === 'chat') {
       bench.setChat(bench.other);
       await reopen(false);
@@ -71,12 +78,19 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
     if (v === 'deny' || v === 'delete') await bench.corrupt(v);
     if (v === 'node') bench.deny();
     if (s === 'DOUBLE') {
-      if (await exists(ok))
-        await run(s => {
-          const e = q(s);
-          e.click();
-          e.click();
-        }, ok);
+      if (await exists(ok)) {
+        const [x, y] = await run(s => center(q(s)), ok);
+        for (const clickCount of [1, 2])
+          for (const type of ['mousePressed', 'mouseReleased'])
+            await c('Input.dispatchMouseEvent', {
+              x,
+              y,
+              type,
+              clickCount,
+              button: 'left',
+              buttons: type === 'mousePressed' ? 1 : 0,
+            });
+      }
       await wait(400);
       bench.o.replayed = await bench.attempt(() => bench.replay());
     } else if (s === 'REOPEN') await keyboard(ok);

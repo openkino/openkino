@@ -24,7 +24,8 @@ export async function materialize(root, { colors, sizePx: [width, height], sameN
 export function variants(item, models) {
   const p = item.params;
   if (item.id === 'R09-RACE') return ['delete', 'deny', 'node', 'afterStage', 'beforeAdapter'];
-  if (item.id === 'R09-EDIT') return ['text', 'reference', 'cancel', 'chat', 'scope', 'revision', 'intent', 'request'];
+  if (item.id === 'R09-EDIT')
+    return ['text', 'reference', 'cancel', 'chat', 'scope', 'revision', 'intent', 'request', 'token', 'digest', 'send'];
   if (item.id === 'R09-IME') return ['ime', 'text', 'menu', 'file', 'late'];
   if (item.id === 'R09-QUEUE') return ['queue', 'steer', 'approvedQueue', 'approvedSteer', 'changedQueue'];
   if (item.id === 'R09-SCOPE') return ['chat', 'account', 'project'];
