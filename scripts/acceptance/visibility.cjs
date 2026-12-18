@@ -85,11 +85,19 @@ exports.inspect = async ({ test: { id, params: p, viewport }, dump, run }, tag, 
   if (!area) return;
   const result = await run(measure, area);
   if (!result) return;
-  const scaleFactor = frame.getScaleFactors().at(-1);
-  const opts = { scaleFactor };
-  const bytes = frame.toBitmap(opts);
-  const [w, h] = viewport.map(v => v * scaleFactor);
-  if (bytes.length !== w * h * 4) throw Error('Unexpected bitmap size');
+  const image = require('sharp')(frame.toPNG({ scaleFactor: frame.getScaleFactors().at(-1) }));
+  const { width: w, height: h } = await image.metadata();
+  const scaleFactor = w / viewport[0];
+  if (scaleFactor !== h / viewport[1]) throw Error('Unexpected bitmap size');
+  const { x, y, width, height } = result.crop;
+  const region = image.extract({
+    left: x * scaleFactor,
+    top: y * scaleFactor,
+    width: width * scaleFactor,
+    height: height * scaleFactor,
+  });
+  dump(tag + '-detail.png', await region.clone().png().toBuffer());
+  const bytes = await region.ensureAlpha().raw().toBuffer();
   for (const list of Object.values(result).filter(Array.isArray))
     for (const row of list) {
       const missed = [];
@@ -107,7 +115,10 @@ exports.inspect = async ({ test: { id, params: p, viewport }, dump, run }, tag, 
             x < Math.min(w, Math.ceil(g.right * scaleFactor));
             x++
           ) {
-            const i = 4 * (y * w + x);
+            const i =
+              4 *
+              ((y - result.crop.y * scaleFactor) * result.crop.width * scaleFactor + x - result.crop.x * scaleFactor);
+            if (i < 0 || i + 3 >= bytes.length) continue;
             const light = Math.round((bytes[i] + 2 * bytes[i + 1] + bytes[i + 2]) / 4);
             lo = Math.min(lo, light);
             hi = Math.max(hi, light);
@@ -118,6 +129,6 @@ exports.inspect = async ({ test: { id, params: p, viewport }, dump, run }, tag, 
       row.ink = { count: row.glyphs.length, minimum, missed };
       delete row.glyphs;
     }
-  dump(tag + '-detail.png', frame.crop(result.crop).toPNG(opts));
+
   return result;
 };
