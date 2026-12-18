@@ -605,8 +605,9 @@
   left: calc(50% + (var(--canvas-toolbar-width) - var(--canvas-surface-inset)) / 2);
   top: calc(50% + (var(--canvas-surface-top) - var(--canvas-surface-inset)) / 2);
 }
-/* The minimap stacks above the bottom-left bar instead of under it. */
-.app:has(> .shell-tabstrip) .minimap {
+/* Keep the default map above the toolbar. When the composer moves it to
+   another corner, leave both axes to the corresponding placement rule. */
+.app:has(> .shell-tabstrip) .minimap:not(.minimap-right, .minimap-top-right) {
   left: calc(var(--canvas-toolbar-width) + 16px);
   bottom: calc(var(--canvas-surface-inset) + 12px + 40px + 8px);
 }

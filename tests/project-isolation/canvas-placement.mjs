@@ -263,6 +263,44 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       }
       const emptyPrompt =
         "Error occurred in handler for 'studio:quoteGeneration': GenerationNotSubmittedError: 请填写提示词";
+      if (narrow) {
+        // A visible composer can still have a zero-height textbox when controls wrap.
+        // Let the initial empty quote finish so the test also covers its feedback.
+        const deadline = Date.now() + 5000;
+        while (!mainErrors.length && Date.now() < deadline) await page.waitForTimeout(25);
+        assert.deepEqual(mainErrors, [emptyPrompt]);
+        const prompt = page.locator('.node-composer .prompt-editor');
+        const lineFits = () =>
+          prompt.evaluate(el => {
+            const field = el.getBoundingClientRect();
+            const body = el.closest('.composer-content').getBoundingClientRect();
+            const panel = el.closest('.node-composer').getBoundingClientRect();
+            const top = Math.max(field.top, body.top, panel.top);
+            const bottom = Math.min(field.bottom, body.bottom, panel.bottom);
+            const line = parseFloat(getComputedStyle(el).lineHeight);
+            return bottom - top >= line && el.contains(document.elementFromPoint(field.left + 16, top + line / 2));
+          });
+        assert(await lineFits(), 'compact composer must show at least one line of input');
+        const map = await page.locator('svg.minimap').boundingBox();
+        const panel = await page.locator('.node-composer').boundingBox();
+        assert(map && panel);
+        assert(
+          map.x + map.width <= panel.x ||
+            panel.x + panel.width <= map.x ||
+            map.y + map.height <= panel.y ||
+            panel.y + panel.height <= map.y,
+          'the minimap must clear the compact composer',
+        );
+        await prompt.click();
+        assert(await prompt.evaluate(el => el === document.activeElement));
+        // Match the offline quote fixture, without submitting a generation.
+        const text = 'Offline tail frame fixture';
+        await page.keyboard.insertText(text);
+        assert.equal(await prompt.innerText(), text);
+        assert(await lineFits(), 'the character counter must leave the input usable');
+        assert.deepEqual((await get()).v, after.v);
+        assert.deepEqual(await page.evaluate(async () => (await window.studio.loadProject()).tasks), []);
+      }
       if (mode === 'late') {
         assert.equal(added.visible, false);
         assert.deepEqual(mainErrors, []);

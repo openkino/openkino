@@ -2371,8 +2371,16 @@ p {
 .node-composer:is([data-kind='image'], [data-kind='video'])[data-height-constrained='true']
   .composer-content
   > .prompt-editor {
-  min-height: 0;
+  /* Keep the caret in place when status and count appear or wrap below it. */
+  order: -1;
+  flex: 1 0 2lh;
+  min-height: 1lh;
   padding-bottom: 0;
+}
+/* Wrapped actions can take the entire compact panel. Keep room for the
+ * counter and a line of input, and let the outer panel scroll to the actions. */
+.node-composer[data-height-constrained='true'] .composer-content {
+  flex-shrink: 0;
 }
 .node-composer[data-kind='video'][data-expanded='false']:not([data-stack-compact='true'])
   .composer-content
