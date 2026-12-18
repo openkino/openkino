@@ -119,6 +119,36 @@ describe('Windows playback, launcher, encoder, and chat-store fixes', () => {
     expect(gplResult.video).toContain('libx264');
   });
 
+  it('drops a delayed panel warm-up after selection changes without masking missing chats', async () => {
+    const root = await makeTempDir('openkino-stale-warmup-');
+    const chats = new ChatStore(root);
+    const a = await chats.createChat('project-a', 'cloud', 'default');
+    const b = await chats.createChat('project-b', 'cloud', 'default');
+    let selected = 'project-a';
+    const service = createAgentChatService({
+      chats,
+      currentProjectId: () => selected,
+      createRuntime: () => {
+        throw new Error('Prewarming is disabled');
+      },
+      turnContext: async () => ({}),
+    });
+    const state = vi.spyOn(chats, 'state');
+    const prepare = service.handlers.prepareChat!;
+    // This callback was captured in A, but its IPC runs after B is selected.
+    const delayed = () => prepare(a.sessionId);
+    selected = 'project-b';
+    await delayed();
+    expect(state).not.toHaveBeenCalled();
+    await prepare(b.sessionId);
+    expect(state).toHaveBeenCalledWith('project-b', b.sessionId);
+    selected = 'project-a';
+    await prepare(a.sessionId);
+    expect(state).toHaveBeenCalledWith('project-a', a.sessionId);
+    await expect(prepare('unknown')).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(chats.state('project-b', a.sessionId)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('skips vanished chat directories on ENOENT during ChatStore.listChats()', async () => {
     const root = await makeTempDir('openkino-chat-enoent-');
     const store = new ChatStore(root);
