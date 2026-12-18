@@ -43,6 +43,7 @@ export function useTranscriptScroll(sessionId: string) {
       list = content.current!;
     let following = true,
       disposed = false,
+      pending = false,
       frame: number | undefined;
     let anchors: Anchor[] = [];
     let previous = geometryOf(view);
@@ -51,9 +52,25 @@ export function useTranscriptScroll(sessionId: string) {
       previous = geometryOf(view);
       setShowJump(shouldShowJumpToLatest(following, previous));
     };
-    const align = () => {
+
+    // A ResizeObserver runs after layout, before paint. Deferring the first
+    // correction to the next animation frame paints the newly wrapped editor
+    // against the previous transcript position for a frame.
+    function nextPaint() {
       frame = undefined;
-      if (disposed || !view.isConnected || !view.clientHeight) return;
+      if (pending) {
+        pending = false;
+        align();
+      }
+    }
+
+    function align() {
+      if (disposed) return;
+      if (frame !== undefined) {
+        pending = true;
+        return;
+      }
+      if (!view.isConnected || !view.clientHeight) return;
       const top = view.getBoundingClientRect().top;
       let target = view.scrollTop;
       if (reveal && view.contains(reveal)) {
@@ -68,13 +85,18 @@ export function useTranscriptScroll(sessionId: string) {
           break;
         }
       }
-      if (Math.abs(target - view.scrollTop) > 0.5) view.scrollTop = target;
+      if (Math.abs(target - view.scrollTop) > 0.5) {
+        view.scrollTop = target;
+        frame = requestAnimationFrame(nextPaint);
+      }
       if (reveal) anchors = visibleRows(view, list);
       reveal = undefined;
       remember();
-    };
+    }
+
     const schedule = () => {
-      if (frame === undefined && !disposed) frame = requestAnimationFrame(align);
+      pending = true;
+      frame ??= requestAnimationFrame(nextPaint);
     };
     const onScroll = () => {
       // A resize can clamp the top before ResizeObserver runs. Neither a
@@ -105,7 +127,10 @@ export function useTranscriptScroll(sessionId: string) {
       following = false;
       anchors = [];
     };
-    const wheel = (e: WheelEvent) => gesture({ kind: 'wheel', deltaY: e.deltaY, zoom: e.ctrlKey });
+    const wheel = (e: WheelEvent) => {
+      if (e.target instanceof Node && view.contains(e.target))
+        gesture({ kind: 'wheel', deltaY: e.deltaY, zoom: e.ctrlKey });
+    };
     const key = (e: KeyboardEvent) => gesture({ kind: 'key', key: e.key, shift: e.shiftKey });
     actions.current = {
       toBottom() {
@@ -120,11 +145,11 @@ export function useTranscriptScroll(sessionId: string) {
         schedule();
       },
     };
-    const observer = new ResizeObserver(schedule);
+    const observer = new ResizeObserver(align);
     observer.observe(view);
     observer.observe(list);
     view.addEventListener('scroll', onScroll);
-    view.addEventListener('wheel', wheel, { passive: true });
+    window.addEventListener('wheel', wheel, { capture: true, passive: true });
     view.addEventListener('keydown', key);
     align();
     return () => {
@@ -132,7 +157,7 @@ export function useTranscriptScroll(sessionId: string) {
       if (frame !== undefined) cancelAnimationFrame(frame);
       observer.disconnect();
       view.removeEventListener('scroll', onScroll);
-      view.removeEventListener('wheel', wheel);
+      window.removeEventListener('wheel', wheel, true);
       view.removeEventListener('keydown', key);
       actions.current = null;
     };
