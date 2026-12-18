@@ -185,7 +185,25 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         }
       }
       await waitForCount(order ? 3 : 2);
-      await page.waitForTimeout(560);
+      // Persistence precedes the animation frame that fits the composer.
+      // A hidden desktop may still be showing its initial full-width editor.
+      if (narrow) {
+        await page
+          .waitForFunction(() => {
+            const editor = document.querySelector('.node-composer');
+            return editor?.checkVisibility() && editor.style.maxHeight === '160px';
+          })
+          .catch(async error => {
+            const editor = await page
+              .locator('.node-composer')
+              .first()
+              .evaluateAll(items =>
+                items.map(item => ({ rect: item.getBoundingClientRect().toJSON(), style: item.getAttribute('style') })),
+              );
+            console.error({ mode, canvas: await canvas.boundingBox(), editor });
+            throw error;
+          });
+      } else await page.waitForTimeout(560);
       const after = await get();
       const added = after.nodes.at(-1);
       const dy = mode === 'narrowShort' ? -13 : 0;
