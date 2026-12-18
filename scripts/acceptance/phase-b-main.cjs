@@ -123,6 +123,16 @@ module.exports = async ({ root, name, test, dump }) => {
     hold = false,
     selected;
   const scoped = () => ({ projectId, chatId: selected });
+  let restoreRead;
+  const actualHash = file => {
+    if (!file || !fs.existsSync(file) || fs.realpathSync(file) !== file) return null;
+    try {
+      return hash(fs.readFileSync(file));
+    } catch (error) {
+      if (error.code === 'EACCES' && restoreRead) return null;
+      throw error;
+    }
+  };
   const snap = async tag => {
     await store.flush();
     const pr = project(),
@@ -134,10 +144,7 @@ module.exports = async ({ root, name, test, dump }) => {
         ...m,
         attachments: m.attachments?.map(({ path: local, ...f }) => ({
           ...f,
-          actual:
-            local && fs.existsSync(local) && fs.lstatSync(local).mode & 0o400 && fs.realpathSync(local) === local
-              ? hash(fs.readFileSync(local))
-              : null,
+          actual: actualHash(local),
         })),
       }));
     const root = path.join(dir, 'agent', 'projects', projectId, 'chats', selected, 'attachments');
@@ -300,16 +307,16 @@ module.exports = async ({ root, name, test, dump }) => {
     if (record && command.type !== 'set_viewport') o.writes.push({ command, at: Date.now() });
     return out;
   };
-  let savedFile;
   const corrupt = async status => {
     const msg = (await chats.state(primary, chatId)).messages.find(m => m.role === 'user' && m.attachments?.length);
     const file = msg.attachments[0].path;
-    savedFile = file;
     o.faults.push({ status, at: Date.now() });
     if (status === '截坏') fs.truncateSync(file, 12);
     if (status === '同路径替换') fs.writeFileSync(file, bytes(files[1]));
     if (status === '删除' || status === 'delete') fs.renameSync(file, file + '.missing');
-    if (status === '撤权' || status === 'deny') fs.chmodSync(file, 0);
+    if (status === '撤权' || status === 'deny') {
+      restoreRead = require('./unreadable.cjs')(dir, file);
+    }
     if (status === 'link') {
       fs.renameSync(file, file + '.original');
       fs.symlinkSync(file + '.original', file);
@@ -317,7 +324,7 @@ module.exports = async ({ root, name, test, dump }) => {
     if (status === 'directory') {
       const source = path.dirname(file);
       fs.renameSync(source, source + '.original');
-      fs.symlinkSync(source + '.original', source);
+      fs.symlinkSync(source + '.original', source, 'dir');
     }
   };
   const legacy = async (n, imgs, refsList) => {
@@ -573,8 +580,8 @@ module.exports = async ({ root, name, test, dump }) => {
       ipcMain.handle('sample:command', listen(command));
     },
     async close() {
-      if (savedFile && fs.existsSync(savedFile) && !fs.lstatSync(savedFile).isSymbolicLink())
-        fs.chmodSync(savedFile, 0o600);
+      restoreRead?.();
+      restoreRead = undefined;
       await snap('final');
       save();
     },
