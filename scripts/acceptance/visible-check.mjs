@@ -6,7 +6,7 @@ const reasons = {
   old: ['旧附件，请核对内容', 'Check this older attachment'],
 };
 export function checkVisible({ item: { id, params: p }, v, at, check, init, refs }) {
-  const en = v === 'en' || p.lang === 'en';
+  const en = v === 'en' || (id === 'R09-RACE' && v === 'deny') || p.lang === 'en';
   const visible = (row, key) => {
     check(row?.ink.count && !row.ink.missed.length, key + ' glyph visibility');
     check(
@@ -66,10 +66,23 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
   }
   const s = p.scenario;
   if (!(p.status || /^R09-(MISS|REF|REPAIR|REPLACE|OLD|RACE)$/.test(id))) return;
+  if (v === 'denied') {
+    const ref = at('restored').refs[0];
+    check(
+      ref?.disabled && ref.text.includes(refs.sameLabel) && !ref.title?.includes('Restricted live title'),
+      'restricted transcript',
+    );
+  }
   const old = s === 'OLD';
   const reason = p.status || (old ? 'old' : ['MISS', 'REPAIR', 'REPLACE'].includes(s) ? '删除' : null);
   const invalidRef = ['REF', 'REPAIR'].includes(s);
   const source = at('restored').history;
+  const originalIDs = init.messages.at(-1).attachments.map(q => q.attachmentId);
+  if (!old)
+    check(
+      originalIDs.every((key, i) => key && key === source[i]?.id),
+      'persisted identities',
+    );
   const original = init.messages.at(-1).attachments;
   const ordinal = i => (en ? 'File ' + (i + 1) : '附件 ' + (i + 1));
   const files = (tag, expected, problem, editor) => {
@@ -136,6 +149,13 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
     if (editor) summary(tag, expected.length, 0);
     else {
       const text = at(tag).review;
+      const changes = panel?.lines.map(x => x.text).join(' ');
+      check(changes?.includes(refs.sameLabel), tag + ' standalone node name');
+      if (s === 'REPAIR')
+        check(
+          changes?.includes(refs.nodeIds[0].slice(-6)) && changes.includes(refs.nodeIds[1].slice(-6)),
+          tag + ' distinguish same name nodes',
+        );
       check(
         text?.includes(refs.sameLabel) && !refs.nodeIds.some(k => k.length > 10 && text.includes(k)),
         tag + ' reference label',

@@ -22,7 +22,7 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
   await take('restored');
   if (['IME', 'SCOPE'].includes(s)) return;
   if (s === 'MISS') await open('agent-attachment', 1, 'remaining');
-  if (s === 'REF') await press('[data-testid=agent-issue]');
+  if (s === 'REF') await press('[data-testid=agent-send]');
   if (v === 'denied') {
     await press('[data-testid=repair-reference]');
     await take('choices');

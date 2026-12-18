@@ -159,6 +159,8 @@ export function checkB(item, v, o, ui) {
           ),
         'context ids',
       );
+    if (v === 'only')
+      check(initial.user[0]?.trim() === spec.fixtures.引用.sameLabel && initial.refs[0].inline, 'mention-only body');
     if (v === 'compose')
       check(
         at('draft').mentions?.length === expected.length &&
