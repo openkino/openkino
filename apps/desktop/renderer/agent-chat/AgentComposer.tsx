@@ -1,3 +1,4 @@
+import { ReferenceAccessContext } from './reference-access';
 import { agentChatTitle } from './AgentChatSwitcher';
 import { HistoryReview, draftError, referenceLabel, fileIdentity, type Recovery, type Review } from './HistoryReview';
 import type {
@@ -13,7 +14,7 @@ import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
 import { AttachmentCard, inputStatus, usable } from './AgentAttachments';
 import type { AttachmentStatus } from '../../../../packages/shared/ipc/agent-submission';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { ArrowUp, AtSign, Paperclip, Plus, Square, X } from 'lucide-react';
 import type {
@@ -187,9 +188,18 @@ export function AgentComposer({
     pending = useRef(false),
     alive = useRef(true),
     ticketRef = useRef<ReviewTicket | undefined>(undefined);
+  const access = useContext(ReferenceAccessContext);
+  const accessible = useMemo(() => {
+    if (access.pending) return { ...project, nodes: [] };
+    if (!access.denied.size && !recovery?.denied.length) return project;
+    return {
+      ...project,
+      nodes: project.nodes.filter(n => !access.denied.has(n.id) && !recovery?.denied.includes(n.id)),
+    };
+  }, [project, access, recovery?.denied]);
   const refs = [...documentReferences(document), ...(recovery?.separate ?? [])];
   const missing = refs.filter(
-    ref => recovery?.missing.includes(ref.nodeId) || !project.nodes.some(n => n.id === ref.nodeId),
+    ref => recovery?.missing.includes(ref.nodeId) || !accessible.nodes.some(n => n.id === ref.nodeId),
   );
   const blocked = recovery && missing.length > 0;
 
@@ -202,13 +212,6 @@ export function AgentComposer({
   const showStop = state.running && !canSend && !recovery;
   const editor = useRef<PromptEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const accessible = useMemo(
-    () =>
-      recovery?.denied.length
-        ? { ...project, nodes: project.nodes.filter(n => !recovery.denied.includes(n.id)) }
-        : project,
-    [project, recovery?.denied],
-  );
   const references = useMemo(() => mentionReferences(accessible, selection), [accessible, selection]);
   const available = attachments.filter(f => usable(f.status)).length;
   const unresolved = attachments.length - available + missing.length;
@@ -252,6 +255,7 @@ export function AgentComposer({
     if (ticket) void submission({ intent: 'discard', handle: ticket.handle }).catch(() => undefined);
   };
   const cancelReview = () => {
+    if (refs.length) access.refresh();
     revision.current++;
     discard(ticketRef.current);
     ticketRef.current = undefined;
@@ -296,6 +300,7 @@ export function AgentComposer({
       )
         return;
       const { origin, draft, files, missing, separate } = result;
+      if (result.denied.length) access.refresh();
       setRecovery({
         origin,
         missing,
@@ -403,21 +408,21 @@ export function AgentComposer({
 
   const request = handoff?.request;
   useEffect(() => {
-    if (!handoff || !request || !handoff.claim(request.id)) return;
+    if (!handoff || !request || (request.references?.length && access.pending) || !handoff.claim(request.id)) return;
     const sending = request.submit && !state.running;
     if (sending) {
-      const handed = handoffDocument(request, project);
+      const handed = handoffDocument(request, accessible);
       send(request.text, handed, request.references);
     } else if (request.append) {
-      setDocument(current => appendHandoffReferences(current, request, project));
+      setDocument(current => appendHandoffReferences(current, request, accessible));
       editor.current!.focus();
     } else {
-      const handed = handoffDocument(request, project);
+      const handed = handoffDocument(request, accessible);
       setDocument(handed);
       editor.current!.focus();
     }
     handoff.handled(request.id, sending);
-  }, [request?.id]);
+  }, [request?.id, access.pending]);
 
   const reset = () => {
     setDocument(promptDocumentFromText(''));
@@ -455,6 +460,7 @@ export function AgentComposer({
     if (failed.length) {
       const ids = failed.map(x => x.nodeId);
       const denied = String(error).includes('Reference access denied:');
+      if (denied) access.refresh();
       setRecovery(
         r => r && { ...r, missing: [...r.missing, ...ids], denied: denied ? [...r.denied, ...ids] : r.denied },
       );
@@ -572,7 +578,7 @@ export function AgentComposer({
     const node = accessible.nodes.find(n => n.id === next);
     setDocument(doc =>
       node && recovery?.separate.some(q => q.nodeId === old)
-        ? appendDocument(doc, handoffDocument({ text: '', references: [{ nodeId: node.id }] }, project))
+        ? appendDocument(doc, handoffDocument({ text: '', references: [{ nodeId: node.id }] }, accessible))
         : normalizePromptDocument({
             ...doc,
             parts: doc.parts.flatMap(part =>
@@ -770,7 +776,7 @@ export function AgentComposer({
                       <strong className='agent-file-status'>
                         {' '}
                         ·{' '}
-                        {recovery.denied.includes(nodeId)
+                        {access.denied.has(nodeId) || recovery.denied.includes(nodeId)
                           ? zh
                             ? '无权读取'
                             : 'No access'

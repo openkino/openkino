@@ -186,7 +186,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(function Promp
   // Draft autosaves recreate reference/document objects without changing the
   // hovered input. Close only when their actual contents or model change.
   const previewIdentity = JSON.stringify([props.project.id, props.value, props.references, props.referenceModel]);
-  useEffect(() => setImagePreview(undefined), [previewIdentity]);
+  useLayoutEffect(() => setImagePreview(undefined), [previewIdentity]);
   const mentionRef = useRef<Mention | undefined>(undefined);
   const replacement = useRef<{ partId: string; signature: string } | undefined>(undefined);
   const dismissedMention = useRef<string | undefined>(undefined);

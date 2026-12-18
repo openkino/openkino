@@ -14,7 +14,7 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
-async function fixture() {
+async function fixture(canRead?: (projectId: string, nodeId: string) => boolean) {
   const dir = await mkdtemp(join(tmpdir(), 'agent-request-'));
   dirs.push(dir);
   const chats = new ChatStore(dir);
@@ -26,7 +26,7 @@ async function fixture() {
   const user = { id: 'one' };
   const requests = new AgentSubmissions(
     chats,
-    { project: () => project, account: () => user.id },
+    { project: () => project, account: () => user.id, canRead },
     join(dir, 'receipts'),
   );
   const send = vi.fn(async (d: Delivery) => {
@@ -49,6 +49,34 @@ async function fixture() {
   const req = { ...scope, intent: 'send' as const, handle };
   return { send, dir, chats, user, req, requests, node };
 }
+
+it('scopes the reference view to the current account and chat without delivering content', async () => {
+  for (const projectWide of [true, false]) {
+    let readable = true;
+    const { requests, user, req, send, node } = await fixture(projectWide ? undefined : () => readable);
+    const { projectId, chatId } = req;
+    const scope = requests.material.scope(projectId, chatId);
+    const read = { method: 'submission', intent: 'referenceAccess', chatId, projectId, scope } as const;
+    await expect(requests.invoke(read, send)).resolves.toEqual({
+      scope,
+      revision: expect.any(Number),
+      projectWide,
+      denied: [],
+    });
+    readable = false;
+    await expect(requests.invoke(read, send)).resolves.toEqual({
+      scope,
+      revision: expect.any(Number),
+      projectWide,
+      denied: projectWide ? [] : [node.id],
+    });
+    await expect(requests.invoke({ ...read, chatId: randomUUID() }, send)).rejects.toThrow('chat');
+    await expect(requests.invoke({ ...read, projectId: randomUUID() }, send)).rejects.toThrow('chat');
+    user.id = 'changed';
+    await expect(requests.invoke(read, send)).rejects.toThrow('chat');
+    expect(send).not.toHaveBeenCalled();
+  }
+});
 
 it('checks account, chat, version and token again without consuming a valid request on rejection', async () => {
   const { send, chats, user, req, requests, node } = await fixture();

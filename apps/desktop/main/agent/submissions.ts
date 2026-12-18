@@ -315,6 +315,17 @@ export class AgentSubmissions {
     deliver: (delivery: Delivery) => Promise<ExternalSendResult | false>,
   ): Promise<SubmissionResult> {
     const { projectId, chatId, intent } = req;
+    if (intent === 'referenceAccess') {
+      const scope = this.scope(projectId, chatId);
+      if (scope !== req.scope) throw unavailable('chat');
+      const project = this.access.project?.(projectId);
+      if (!project || project.id !== projectId) throw unavailable('project');
+      // The canvas already owns the nodes. Return only the exclusions for this
+      // version, never a second copy of titles, media or paths.
+      const { canRead } = this.access;
+      const denied = canRead ? project.nodes.filter(n => !canRead(projectId, n.id)).map(n => n.id) : [];
+      return { scope, revision: project.revision, projectWide: !canRead, denied };
+    }
     if (intent === 'stage') return this.stage(projectId, chatId, req.draft);
     if (intent === 'restore') return this.restore(projectId, chatId);
     if (intent === 'preview') {

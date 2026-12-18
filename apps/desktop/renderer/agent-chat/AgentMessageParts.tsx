@@ -1,3 +1,4 @@
+import { ReferenceAccessContext } from './reference-access';
 import { HistoryAttachments } from './AgentAttachments';
 import { handoffDocument } from './outbox';
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
@@ -285,7 +286,9 @@ function ReferenceChip({
   onLocate?: (nodeId: string) => void;
 }) {
   const zh = useDesktopLanguage()?.locale === 'zh-CN';
-  const node = reference.denied ? undefined : project.nodes.find(item => item.id === reference.nodeId);
+  const access = useContext(ReferenceAccessContext);
+  const denied = reference.denied || access.denied.has(reference.nodeId);
+  const node = denied || access.pending ? undefined : project.nodes.find(item => item.id === reference.nodeId);
   const t = useDesktopMessage();
   if (!node)
     return (
@@ -294,9 +297,18 @@ function ReferenceChip({
         data-testid='agent-message-reference'
         data-node-id={reference.nodeId}
         data-deleted='true'
+        aria-disabled='true'
       >
         {label ?? (zh ? '历史引用' : 'Previous reference')} ·{' '}
-        {reference.denied ? (zh ? '无权读取' : 'No access') : t('reference.deleted')}
+        {denied
+          ? zh
+            ? '无权读取'
+            : 'No access'
+          : access.pending
+            ? zh
+              ? '正在核验'
+              : 'Checking'
+            : t('reference.deleted')}
       </span>
     );
   const asset = node.assetId ? project.assets[node.assetId] : undefined;

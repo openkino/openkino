@@ -59,9 +59,16 @@ export interface ApprovedDraft {
   handle: SubmissionHandle;
   route: DraftRoute;
 }
+export interface ReferenceAccess {
+  scope: string;
+  revision: number;
+  projectWide: boolean;
+  denied: string[];
+}
 export type SubmissionRequest = { method: 'submission'; projectId: string; chatId: string } & (
   | { intent: 'stage'; draft: AgentDraft }
   | { intent: 'restore' }
+  | { intent: 'referenceAccess'; scope: string }
   | ({ intent: 'preview'; thumbnail?: boolean } & AttachmentKey)
   | { intent: 'review'; draft: AgentDraft; route: DraftRoute }
   | ({ intent: 'confirm' } & ReviewTicket)
@@ -71,6 +78,7 @@ export type SubmissionResult =
   | SubmissionHandle
   | ReviewTicket
   | RestoredDraft
+  | ReferenceAccess
   | { status: AttachmentStatus; data?: string; mimeType?: string }
   | null
   | 'accepted'
