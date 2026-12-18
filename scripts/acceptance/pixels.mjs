@@ -139,6 +139,13 @@ export function pixels(dir, d, limits) {
     first: result.find(r => r.failures.length),
   };
 }
+// Secondary hosts need one fresh idle frame, not a second run of the
+// measured cold-start case. This input has no entry in the result registry.
+export function maskReference(spec) {
+  const { params, fixture } = spec.cases.find(c => c.id === 'R01-D10S');
+  return { id: 'mask-reference', params, fixture };
+}
+
 export function controls(dir, fixture, faults) {
   const m = read(dir, 'frames')[0],
     img = inflateRawSync(readFileSync(join(dir, 'frames.bin')).subarray(0, m.len));

@@ -6,6 +6,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { desktop, spec } from './desktop.mjs';
 import { hashFiles } from './manifest.mjs';
+import { maskReference } from './pixels.mjs';
 requireIsolatedJob();
 const dir = resolve(process.argv[2]),
   root = join(dir, 'prepare'),
@@ -14,12 +15,7 @@ mkdirSync(out, { recursive: true });
 execFileSync(process.execPath, ['scripts/acceptance/build.mjs', root, 'head'], { stdio: 'inherit' });
 for (const file of ['clock.mp4', 'band.png', 'poster.jpg']) copyFileSync(join(root, file), join(out, file));
 const source = join(root, 'clean');
-desktop(
-  root,
-  'head',
-  source,
-  spec.cases.find(c => c.id === 'R01-D10S'),
-);
+desktop(root, 'head', source, maskReference(spec));
 for (const file of ['frames.bin', 'frames.json']) copyFileSync(join(source, file), join(out, file));
 const { ref } = JSON.parse(readFileSync(join(root, 'head/revision.json')));
 writeFileSync(

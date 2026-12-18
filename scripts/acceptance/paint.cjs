@@ -84,7 +84,8 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
   await wait(850);
   const start = await run('read()');
   dump('start.json', start);
-  await png('start', panel);
+  const reference = test.id === 'mask-reference';
+  const initial = await png('start', panel, { afterPaint: reference });
   const d = p.dpr ?? 2,
     frames = [],
     shots = [],
@@ -106,6 +107,19 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       len: zip.length,
     });
     fs.writeSync(fd, zip);
+  }
+
+  // Capture the same idle surface before subscribing, typing or tracing.
+  // Do not accept a partial frame, retry for cleaner pixels, or emit results.
+  if (reference) {
+    try {
+      record(initial, 'point');
+      if (d !== 2 || frames[0].size !== panel.width * panel.height * d * d) throw Error('Incomplete mask reference');
+      dump('frames.json', frames);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return;
   }
 
   function subscribe() {
